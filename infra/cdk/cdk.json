@@ -1,0 +1,9 @@
+{
+  "app": "npx tsx app.ts",
+  "versionReporting": false,
+  "context": {
+    "domain": "hps.example",
+    "@aws-cdk/aws-iam:minimizePolicies": true,
+    "@aws-cdk/aws-ec2:restrictDefaultSecurityGroup": false
+  }
+}
