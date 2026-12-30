@@ -17,7 +17,8 @@
     "worker": "SERVICE_NAME=hps-worker tsx --env-file=.env src/worker.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"tests/**/*.test.ts\"",
-    "eval": "tsx src/eval/main.ts"
+    "eval": "tsx src/eval/main.ts",
+    "eval:chat": "tsx --env-file=.env src/eval/chat.ts"
   },
   "dependencies": {
     "@aws-sdk/client-sns": "^3.1199.0",
