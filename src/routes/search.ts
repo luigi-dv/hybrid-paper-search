@@ -1,8 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
 
-import { EMBED_QUERY_TIMEOUT_MS, SEARCH_KEYWORD_SQL, SEARCH_VECTOR_SQL } from "@/constants";
-import { toVectorLiteral } from "@/helpers";
-import { embed } from "@/services/embedding";
+import { MAX_QUERY_LENGTH, SEARCH_KEYWORD_SQL, searchVectorSql } from "@/constants";
+import { isDatabaseUnavailable, timed, toVectorLiteral } from "@/helpers";
+import type { SearchFilters } from "@/search/filters";
+import { hybridSearch } from "@/search/hybrid";
+import { activeModel, checkModel, type StoredModel } from "@/services/embedding/models";
+import { createMlClient } from "@/services/ml";
+import { createPaperIndex } from "@/services/paperIndex";
 import type { SearchResult } from "@/types";
 
 /** The querystring after Fastify has validated it and applied the default. */
@@ -17,8 +21,18 @@ const querystringSchema = {
     type: "object",
     required: ["q"],
     properties: {
-        q: { type: "string", minLength: 1 },
+        q: { type: "string", minLength: 1, maxLength: MAX_QUERY_LENGTH },
         limit: { type: "integer", minimum: 1, maximum: 50, default: 10 },
+    },
+} as const;
+
+const resultSchema = {
+    type: "object",
+    required: ["arxivId", "title", "score"],
+    properties: {
+        arxivId: { type: "string" },
+        title: { type: "string" },
+        score: { type: "number" },
     },
 } as const;
 
@@ -31,15 +45,7 @@ const responseSchema = {
         properties: {
             results: {
                 type: "array",
-                items: {
-                    type: "object",
-                    required: ["arxivId", "title", "score"],
-                    properties: {
-                        arxivId: { type: "string" },
-                        title: { type: "string" },
-                        score: { type: "number" },
-                    },
-                },
+                items: resultSchema,
             },
         },
     },
@@ -47,11 +53,82 @@ const responseSchema = {
 
 const schema = { querystring: querystringSchema, response: responseSchema };
 
+// The hybrid route takes one more parameter and also says how it found the results.
+const hybridSchema = {
+    querystring: {
+        ...querystringSchema,
+        properties: {
+            ...querystringSchema.properties,
+            rerank: { type: "boolean", default: false },
+            category: { type: "string", pattern: "^[A-Za-z-]+(\\.[A-Za-z-]+)?$", maxLength: 30 },
+            author: { type: "string", pattern: "[\\p{L}\\p{N}]", maxLength: 100 },
+            yearFrom: { type: "integer", minimum: 1900, maximum: 2100 },
+            yearTo: { type: "integer", minimum: 1900, maximum: 2100 },
+        },
+    },
+    response: {
+        200: {
+            type: "object",
+            required: ["strategy", "reranked", "results"],
+            properties: {
+                strategy: { type: "string", enum: ["hybrid", "bm25"] },
+                reranked: { type: "boolean" },
+                results: {
+                    type: "array",
+                    items: {
+                        ...resultSchema,
+                        properties: {
+                            ...resultSchema.properties,
+                            authors: { type: "array", items: { type: "string" } },
+                            publishedDate: { type: "string" },
+                            categories: { type: "array", items: { type: "string" } },
+                        },
+                    },
+                },
+            },
+        },
+    },
+} as const;
+
 /**
  * Search routes, registered in app.ts under the prefix /search.
  * Inside this function `app.db` is the pg pool and `request.log` is the logger.
  */
 export const searchRoutes: FastifyPluginAsync = async (app) => {
+    const paperIndex = createPaperIndex(app.db);
+    const ml = createMlClient();
+
+    // GET /search?q=...&limit=10&rerank=true&category=cs.IR&author=...&yearFrom=2020&yearTo=2026
+    app.get<{ Querystring: SearchQuery & SearchFilters & { rerank: boolean } }>(
+        "/",
+        { schema: hybridSchema },
+        async (request) => {
+            const { q, limit, rerank, ...filters } = request.query;
+            const indexTiming: Record<string, number> = {};
+            const index = await timed(indexTiming, "index", paperIndex);
+            const { timings, named, ...response } = await hybridSearch(app.db, index, ml, q, {
+                limit,
+                rerank,
+                filters,
+                onFailure: (err, message) => request.log.error(err, message),
+            });
+            request.log.info(
+                {
+                    strategy: response.strategy,
+                    rerankRequested: rerank,
+                    reranked: response.reranked,
+                    results: response.results.length,
+                    // Which filters, not their values: an author's name is part of the search text.
+                    filters: Object.keys(filters),
+                    named,
+                    stagesMs: { ...indexTiming, ...timings },
+                },
+                "search completed",
+            );
+            return response;
+        },
+    );
+
     // GET /search/keyword?q=...&limit=10
     app.get<{ Querystring: SearchQuery }>("/keyword", { schema }, async (request) => {
         const { q, limit } = request.query;
@@ -68,10 +145,15 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
         // itself is fine, so the answer is 503 and not 500. Keyword search
         // does not call the ML service and keeps working.
         let vector: number[] | undefined;
+        let active: StoredModel | undefined;
         try {
-            [vector] = await embed([q], true, EMBED_QUERY_TIMEOUT_MS);
+            active = await activeModel(app.db);
+            const embedded = await ml.embedQuery(q);
+            checkModel(embedded.model, active);
+            vector = embedded.vector;
         } catch (err) {
-            request.log.error(err, "embedding service failed");
+            request.log.error(err, "no usable query vector");
+            if (isDatabaseUnavailable(err)) throw err;
         }
         if (vector === undefined) {
             return reply.code(503).send({
@@ -81,7 +163,9 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
             });
         }
 
-        const { rows } = await app.db.query<SearchResult>(SEARCH_VECTOR_SQL, [
+        if (active === undefined) return { results: [] }; // no paper is stored yet
+
+        const { rows } = await app.db.query<SearchResult>(searchVectorSql(active), [
             toVectorLiteral(vector),
             limit,
         ]);
