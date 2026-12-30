@@ -8,12 +8,12 @@ BAAI/bge-small-en-v1.5. Run from this folder with: uvicorn main:app --port 8001
 
 __author__ = "luigelo@ldvloper.com"
 
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from src.module.infrastructure.container import Container
+from src.logs import RequestLogMiddleware, configure_logging
 from src.routers.routes import router
 from src.service_config import get_settings
 
@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    logging.basicConfig(level=settings.LOG_LEVEL)
+    configure_logging(settings.LOG_LEVEL)
 
     app = FastAPI(
         title=settings.SERVICE_NAME,
@@ -37,6 +37,7 @@ def create_app() -> FastAPI:
         version=settings.SERVICE_VERSION,
         lifespan=lifespan,
     )
+    app.add_middleware(RequestLogMiddleware)
     app.include_router(router)
     return app
 
