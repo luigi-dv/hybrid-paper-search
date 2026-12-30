@@ -30,10 +30,10 @@ services:
     ports:
       - "127.0.0.1:8001:8001"
     volumes:
-      # Keep the model downloaded
+      # Keeps the reranker. The embedding model is in the image.
       - hf-cache:/root/.cache/huggingface
     healthcheck:
-      # The first start downloads the model so the start period is long.
+      # Loading the model takes a few seconds, more on a slow machine.
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health/ready', timeout=3)"]
       interval: 10s
       timeout: 5s
@@ -48,9 +48,17 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
       PGHOST: db
       ML_URL: http://ml:8001
+      EMBED_QUERY_TIMEOUT_MS: ${EMBED_QUERY_TIMEOUT_MS:-1000}
       API_HOST: 0.0.0.0
     ports:
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      # Fails when the database is down. Without the ML service search still works.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on: &app-deps
       db:
         condition: service_healthy
