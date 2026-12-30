@@ -3,14 +3,11 @@
 
 __author__ = "luigelo@ldvloper.com"
 
+import torch
 from sentence_transformers import SentenceTransformer
 
 from src.module.domain.ports.embedding_model import EmbeddingModel
-
-# bge v1.5 was trained with this text in front of search queries (not in front
-# of the passages being searched). It belongs here because it is a detail of
-# this model family, not of the application.
-BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+from src.module.infrastructure.embedding_models import ModelSpec
 
 
 class SentenceTransformerModel(EmbeddingModel):
@@ -18,19 +15,27 @@ class SentenceTransformerModel(EmbeddingModel):
     Adapter: implements the EmbeddingModel port with sentence-transformers.
     """
 
-    def __init__(self, model_name: str) -> None:
-        self._name = model_name
-        # Slow and heavy (seconds, hundreds of MB): done once, at startup.
-        self._model = SentenceTransformer(model_name)
+    def __init__(self, spec: ModelSpec, model_dir: str | None = None) -> None:
+        self._spec = spec
+        gpu = torch.backends.mps.is_available() or torch.cuda.is_available()
+        # Slow and heavy (seconds, up to gigabytes): done once, at startup.
+        # From a folder nothing is downloaded, so an outage at Hugging Face cannot stop a start.
+        self._model = SentenceTransformer(
+            model_dir or spec.name,
+            revision=None if model_dir else spec.revision,
+            local_files_only=model_dir is not None,
+            model_kwargs={"dtype": torch.float16} if spec.half_precision and gpu else {},
+        )
+        self._model.max_seq_length = spec.max_tokens
 
     @property
     def name(self) -> str:
-        return self._name
+        return f"{self._spec.name}@{self._spec.revision[:12]}"
 
     @property
     def query_prefix(self) -> str:
-        return BGE_QUERY_PREFIX
+        return self._spec.query_prefix
 
     def encode(self, texts: list[str]) -> list[list[float]]:
-        vectors = self._model.encode(texts, normalize_embeddings=True)
+        vectors = self._model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
         return vectors.tolist()

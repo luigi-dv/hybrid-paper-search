@@ -4,9 +4,14 @@
 __author__ = "luigelo@ldvloper.com"
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from src.module.application.services.embedding_service import EmbeddingService
+from src.module.application.services.work_queue import Kind, WorkQueue
 from src.module.domain.ports.embedding_model import EmbeddingModel
+from src.module.domain.ports.reranker_model import RerankerModel
+from src.module.infrastructure.cross_encoder_model import CrossEncoderModel
+from src.module.infrastructure.embedding_models import EMBEDDING_MODELS
 from src.module.infrastructure.sentence_transformer_model import SentenceTransformerModel
 from src.service_config import ServiceConfig
 
@@ -20,11 +25,26 @@ class Container:
 
     embedding_model: EmbeddingModel
     embedding_service: EmbeddingService
+    reranker_model: RerankerModel
+    work_queue: WorkQueue
 
     @staticmethod
     def build(settings: ServiceConfig) -> "Container":
-        model = SentenceTransformerModel(settings.EMBEDDING_MODEL_NAME)
+        key = settings.EMBEDDING_MODEL
+        folder = Path(settings.EMBEDDING_MODELS_DIR) / key
+        model = SentenceTransformerModel(EMBEDDING_MODELS[key], str(folder) if folder.is_dir() else None)
         return Container(
             embedding_model=model,
             embedding_service=EmbeddingService(model),
+            reranker_model=CrossEncoderModel(settings.RERANKER_MODEL_NAME),
+            work_queue=WorkQueue(
+                slots=settings.WORK_SLOTS,
+                max_waiting={
+                    Kind.QUERY: settings.MAX_WAITING_QUERIES,
+                    Kind.RERANK: settings.MAX_WAITING_RERANKS,
+                    Kind.PAPERS: 8,
+                },
+                # Shorter than the API waits (1 s, 15 s and 60 s), or we work on answers nobody reads.
+                max_wait={Kind.QUERY: 0.7, Kind.RERANK: 10, Kind.PAPERS: 50},
+            ),
         )
