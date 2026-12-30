@@ -219,3 +219,21 @@ Our 305 papers, one generated query of each kind per paper, right paper first:
 
 SciFact queries are whole sentences, so they need keywords less than these. With bge-small and 0.6 the same two
 kinds gave 72% and 88%, measured before with an earlier script.
+
+## Chat answers from three local models (M3 Pro, 36 GB), 2026-12-30
+
+`npm run eval:chat`: 34 questions about our 305 papers, written by the agent from the abstracts. 22 have their answer in
+an abstract. Of the 12 others, 7 ask for a detail that the paper's abstract does not give, and 5 are about something else.
+
+| | qwen3.5:4b | gemma4:e2b | gemma3:4b |
+|---|---|---|---|
+| Search found the right paper | 22 of 22 | 22 of 22 | 22 of 22 |
+| Right paper cited, with every expected fact | **22 of 22** | 19 of 22 | 18 of 22 |
+| Said that the papers do not have the answer | **12 of 12** | 10 of 12 | 7 of 12 |
+| Answers with a number that is not in a cited paper | 0 | 0 | 4 |
+| First word, whole answer (mean) | 1.9 s, 3.4 s | 2.2 s, 2.8 s | 3.6 s, 4.8 s |
+
+**These scores are too kind.** They check names and numbers, not meaning. Reading the 22 Qwen answers showed at least 2
+that cite the right paper and misstate it: one says the note is newer when the paper says the lookup is, one says
+checking "falls further to 51%" from 27%. The questions also use words from the abstracts, so real ones are harder.
+Times vary: a first Qwen run, during a download, took 3.3 s and 4.9 s.

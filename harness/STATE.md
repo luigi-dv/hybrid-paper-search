@@ -14,6 +14,8 @@ Updated: 2026-12-30
 
 - JSON logs with one request id across the API and the ML service, `/health/live`, `/health/ready`
 
+- Chat with sources: `POST /chat`, a page in `web/`, answers checked with `npm run eval:chat`
+
 - AWS Emulator in `infra/emulator`, with checks in `infra/emulator/check`
 
 - AWS infrastructure for Ireland and Frankfurt in CDK, deployed to the emulator with stand-in servers: `infra/README.md`
@@ -33,13 +35,17 @@ Regions are in the European Union. Interesting conversations are kept privately,
 
 ## Next
 0. Slice 7 of the platform plan: metrics, traces and dashboard. The scale test (slice 6) is postponed.
-1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D74
-2. Nothing measures search quality on our own papers yet, only on SciFact
+1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D80
+2. Check the meaning of chat answers, not only their numbers. Search quality on our own papers is not measured either.
 3. **Author:** keep, replace or remove the reranker. None of six gave a confirmed gain (see `FACTS.md`).
 4. Final evaluation on SciFact test, once, after the review
 5. **Author:** learning log entry
 
 ## Known gaps
+- Chat answers can cite the right paper and still misstate it, and `npm run eval:chat` does not see that (`FACTS.md`)
+- The chat runs on a laptop only: no Bedrock, not in Docker Compose, and the page is not in the AWS stacks
+- Formulas in abstracts appear as LaTeX source, such as `$1.90\times$`
+- The chat has no memory: a follow-up question must be complete by itself
 - `chunks.embedding` and `chunks.embedding_model` are unused since migration 005. Dropping them needs the author's OK.
 - While a new model gets its vectors, search gives keyword results only
 - HNSW indexes take at most 2,000 dimensions, so larger models would need `halfvec`
