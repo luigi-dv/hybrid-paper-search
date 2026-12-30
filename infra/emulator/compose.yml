@@ -1,0 +1,35 @@
+# One emulator per region, because an emulator does not keep regions apart.
+# Everything is in memory: stopping a container deletes its resources.
+#   docker compose -f infra/emulator/compose.yml up -d --build
+#   docker compose -f infra/emulator/compose.yml --profile second-region up -d
+name: hps-aws
+
+x-emulator: &emulator
+  build: .
+  image: hps-aws-emulator
+  user: "${EMULATOR_UID:-1000}"
+  mem_limit: 2g
+  memswap_limit: 2g
+  volumes:
+    # The emulator writes its certificate and temporary credentials here.
+    - ${HOME}/.aws/emulator:${HOME}/.aws/emulator
+
+services:
+  eu-west-1:
+    <<: *emulator
+    command: ["-p", "9297", "--telemetry", "off"]
+    environment:
+      HOME: ${HOME}
+      EMULATOR_LISTENER_PORT_RANGE: 9298-9316
+    ports:
+      - "127.0.0.1:9297-9316:9297-9316"
+
+  eu-central-1:
+    <<: *emulator
+    profiles: ["second-region"]
+    command: ["-p", "9397", "--telemetry", "off"]
+    environment:
+      HOME: ${HOME}
+      EMULATOR_LISTENER_PORT_RANGE: 9398-9416
+    ports:
+      - "127.0.0.1:9397-9416:9397-9416"
