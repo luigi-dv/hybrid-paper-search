@@ -6,6 +6,7 @@ import { createSqsQueue, impatientClient } from "@/ingest/queue";
 import { databasePlugin } from "@/plugins/database";
 import { enginePlugin } from "@/plugins/engine";
 import { errorsPlugin } from "@/plugins/errors";
+import { chatRoutes } from "@/routes/chat";
 import { healthRoutes } from "@/routes/health";
 import { papersRoutes } from "@/routes/papers";
 import { searchRoutes } from "@/routes/search";
@@ -39,6 +40,7 @@ export async function buildServer(log = logger, lookups = lookupsQueue(), proxyH
 
     await app.register(healthRoutes, { prefix: "/health" });
     await app.register(searchRoutes, { prefix: "/search" });
+    await app.register(chatRoutes(), { prefix: "/chat" });
     await app.register(papersRoutes(lookups), { prefix: "/papers" });
 
     return app;
