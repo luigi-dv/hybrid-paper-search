@@ -20,6 +20,12 @@ cdk() {
     npm --prefix infra/cdk run --silent typecheck && npm --prefix infra/cdk test --silent
 }
 
+# Also builds the page, because some errors only appear there.
+web() {
+    if [ ! -d web/node_modules ]; then echo "skipped entries: run npm ci in web"; return; fi
+    npm --prefix web run --silent check && npm --prefix web test --silent && npm --prefix web run --silent build
+}
+
 ledger() {
     node -e '
 const lines = require("node:fs").readFileSync("harness/ledger.jsonl", "utf8").trim().split("\n");
@@ -33,7 +39,7 @@ console.log(`${lines.length} entries`);
 # The groups do not depend on each other, so they run at the same time.
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
-names=(typecheck tests ml cdk ledger)
+names=(typecheck tests ml cdk web ledger)
 pids=()
 for name in "${names[@]}"; do
     "$name" >"$logs/$name" 2>&1 &
