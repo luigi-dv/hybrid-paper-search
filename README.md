@@ -9,8 +9,8 @@ on PostgreSQL with a small Python service for the machine learning part.
 
 I keep a [learning log](docs/LEARNING_LOG.md) of every step: what I built, the
 decisions I took and why, what surprised me, and which parts I wrote myself and
-which parts an AI assistant wrote. The working rules, plan, measurements and review
-checklist are in [harness/](harness/README.md).
+which parts an AI assistant wrote. The working rules, plan and measurements
+are in [harness/](harness/README.md).
 
 ## Status
 
@@ -26,6 +26,7 @@ checklist are in [harness/](harness/README.md).
 | Hybrid search `/search` with optional reranking           | Done         |
 | Loading papers through a queue (SQS)                      | Done, on AWS Emulator |
 | Adding a paper by arXiv link, `POST /papers`              | Done, on AWS Emulator |
+| Chat with sources, `POST /chat` and a page in SvelteKit   | Done, on a laptop only |
 | AWS infrastructure for two regions ([infra/](infra/README.md)) | Deployed to AWS Emulator with stand-in servers |
 
 ## How it works
@@ -151,12 +152,26 @@ curl -s localhost:3000/papers -H 'content-type: application/json' -d '{"source":
 curl -s 'localhost:3000/papers/status?source=1706.03762'    # queued, ready or not_found
 ```
 
+**Ask questions** (needs [Ollama](https://ollama.com), which runs the chat model on your computer)
+
+```bash
+ollama serve                    # in its own terminal
+ollama pull qwen3.5:4b          # once, 4 GB
+npm --prefix web install        # once
+npm --prefix web run dev        # then open http://localhost:5173
+```
+
+`POST /chat` with `{"question": "..."}` finds 5 papers, then streams the events `sources`, `text` and `done`. The answer
+uses only the abstracts of those papers. If they do not contain it, the status is `no_answer`. Without a chat model the
+papers still come back, with `search_only`. A small model can misread a paper, so check the source.
+
 **6. Tests and evaluation**
 
 ```bash
 npm test
 scripts/fetch-data.sh   # SciFact and NFCorpus, into data/
 npm run eval            # the first run needs the ML service
+npm run eval:chat       # the chat answers. Needs the database, the ML service and Ollama
 ```
 
 ## Project structure
@@ -168,7 +183,7 @@ migrations/              SQL schema
 queries/                 search queries written by hand
 scripts/                 downloads the evaluation data
 tests/                   tests with a fake database and a fake ML service
-harness/                 rules, plan, measurements and review checklist
+harness/                 rules, plan and measurements
 src/                     loader and API
   load.ts                loader entry script
   server.ts              API entry point
@@ -178,6 +193,7 @@ src/                     loader and API
   app.ts                 builds the Fastify app (no side effects, so it can be tested)
   plugins/               the database pool as a Fastify plugin
   routes/                the search routes and their JSON schemas
+  chat/                  the question, the papers and the answer with its sources
   search/                BM25, fusion, query signals, router, hybrid search
   eval/                  the evaluation: dataset, metrics, router training
   constants/             configuration values, shared objects, SQL statements
@@ -187,8 +203,10 @@ src/                     loader and API
     embedding/           the ML service
     reranker/            the ML service's reranker
     paperIndex/          the in-memory BM25 index of all papers
+    chat/                the chat model (Ollama)
     database/            the PostgreSQL pool
   types/
+web/                     the chat page (SvelteKit)
 ml/                      embedding service (Python, FastAPI), with its own Dockerfile
 ```
 

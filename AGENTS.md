@@ -53,11 +53,14 @@ considered and the trade-off, in the author's words.
 - Open psql: `docker compose exec db psql -U app -d hps`
 - ML service: `cd ml && uvicorn main:app --port 8001`
 - API (dev): `npm run dev`
+- Chat model: `ollama serve`, once `ollama pull qwen3.5:4b`
+- Chat page (dev): `npm --prefix web run dev`
 - Load data: `npm run load`
 - After changing `EMBEDDING_MODEL`: `npm run embed`
 - All checks: `harness/gates.sh`
 - Tests: `npm test`
 - Evaluation data: `scripts/fetch-data.sh`
 - Evaluation: `npm run eval` (the first run needs the ML service)
+- Evaluation of chat answers: `npm run eval:chat` (needs the database, the ML service and Ollama)
  
 ## Open questions
