@@ -4,6 +4,7 @@ import { PROXY_HOPS } from "@/constants";
 import { requestIdFrom, runWithRequestId } from "@/helpers";
 import { createSqsQueue, impatientClient } from "@/ingest/queue";
 import { databasePlugin } from "@/plugins/database";
+import { enginePlugin } from "@/plugins/engine";
 import { errorsPlugin } from "@/plugins/errors";
 import { healthRoutes } from "@/routes/health";
 import { papersRoutes } from "@/routes/papers";
@@ -34,6 +35,7 @@ export async function buildServer(log = logger, lookups = lookupsQueue(), proxyH
 
     await app.register(errorsPlugin);
     await app.register(databasePlugin);
+    await app.register(enginePlugin);
 
     await app.register(healthRoutes, { prefix: "/health" });
     await app.register(searchRoutes, { prefix: "/search" });

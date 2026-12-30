@@ -10,6 +10,7 @@ import {
     SELECT_CHUNKS_SQL,
 } from "@/constants";
 import { nameWords } from "@/helpers";
+import { enginePlugin } from "@/plugins/engine";
 import { searchRoutes } from "@/routes/search";
 
 const meta = (authors: string[], category: string, year: number) =>
@@ -49,6 +50,7 @@ async function setup(ml: Record<string, object>) {
     });
     const app = Fastify();
     app.decorate("db", { query, connect: async () => ({ query, release() {} }) } as unknown as pg.Pool);
+    await app.register(enginePlugin);
     await app.register(searchRoutes, { prefix: "/search" });
     const get = async (url: string) => {
         const res = await app.inject(url);

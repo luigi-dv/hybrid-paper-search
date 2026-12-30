@@ -5,8 +5,6 @@ import { isDatabaseUnavailable, timed, toVectorLiteral } from "@/helpers";
 import type { SearchFilters } from "@/search/filters";
 import { hybridSearch } from "@/search/hybrid";
 import { activeModel, checkModel, type StoredModel } from "@/services/embedding/models";
-import { createMlClient } from "@/services/ml";
-import { createPaperIndex } from "@/services/paperIndex";
 import type { SearchResult } from "@/types";
 
 /** The querystring after Fastify has validated it and applied the default. */
@@ -92,11 +90,10 @@ const hybridSchema = {
 
 /**
  * Search routes, registered in app.ts under the prefix /search.
- * Inside this function `app.db` is the pg pool and `request.log` is the logger.
+ * Inside this function `app.db` is the pg pool, `app.engine` the index and the ML service, and `request.log` the logger.
  */
 export const searchRoutes: FastifyPluginAsync = async (app) => {
-    const paperIndex = createPaperIndex(app.db);
-    const ml = createMlClient();
+    const { index: paperIndex, ml } = app.engine;
 
     // GET /search?q=...&limit=10&rerank=true&category=cs.IR&author=...&yearFrom=2020&yearTo=2026
     app.get<{ Querystring: SearchQuery & SearchFilters & { rerank: boolean } }>(
