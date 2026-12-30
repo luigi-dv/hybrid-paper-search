@@ -14,4 +14,5 @@ class EmbedRequest(BaseModel):
 
 
 class EmbedResponse(BaseModel):
+    model: str  # and its version. Only vectors of the same one can be compared.
     embeddings: list[list[float]]
