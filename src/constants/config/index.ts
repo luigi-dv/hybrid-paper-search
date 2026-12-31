@@ -21,6 +21,10 @@ export const ARXIV_RECORDS_TIMEOUT_MS = 60_000;
 export const LICENSE_LIST_MIN = 50;
 export const LICENSE_LIST_DAYS = 14;
 
+// The web version of a paper. arXiv asks programs to use this address, not arxiv.org.
+export const ARXIV_PAGE_URL = "https://export.arxiv.org/html";
+export const ARXIV_PAGE_TIMEOUT_MS = 60_000;
+
 // The longest search text. The model reads about 500 tokens, and nobody types that much.
 export const MAX_QUERY_LENGTH = 500;
 

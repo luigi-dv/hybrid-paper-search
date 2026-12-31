@@ -13,6 +13,7 @@
     "embed": "tsx --env-file=.env src/embed.ts",
     "backfill": "tsx --env-file=.env src/backfill.ts",
     "licenses": "SERVICE_NAME=hps-licenses tsx --env-file=.env src/licenses.ts",
+    "fulltext": "SERVICE_NAME=hps-fulltext tsx --env-file=.env src/fulltext.ts",
     "queue": "SERVICE_NAME=hps-publisher tsx --env-file=.env src/publish.ts",
     "lookup": "SERVICE_NAME=hps-lookup tsx --env-file=.env src/lookup.ts",
     "worker": "SERVICE_NAME=hps-worker tsx --env-file=.env src/worker.ts",
@@ -28,6 +29,7 @@
     "fast-xml-parser": "^5.12.1",
     "fastify": "^5.12.8",
     "fastify-plugin": "^6.0.1",
+    "parse5": "^8.1.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "stemmer": "^2.0.1"

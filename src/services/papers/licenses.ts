@@ -13,6 +13,11 @@ export function allowsFullText(license: string | null | undefined): boolean {
     return OPEN.test(license ?? "");
 }
 
+/** The same rule for the short name on the page of a paper, such as "CC BY 4.0". */
+export function isOpenName(name: string): boolean {
+    return /^CC BY(-SA)? \d\.\d$/.test(name);
+}
+
 /** Undefined when arXiv does not have this paper. */
 export async function fetchLicense(arxivId: string): Promise<string | undefined> {
     const { licenses } = await ask({

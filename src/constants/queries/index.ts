@@ -243,3 +243,27 @@ export const SAVE_LICENSES_SQL = `
     FROM unnest($1::text[], $2::text[]) AS found (arxiv_id, license)
     WHERE d.arxiv_id = found.arxiv_id;
 `;
+
+// Papers with a known license that we did not try yet.
+export const MISSING_FULL_TEXTS_SQL = `
+    SELECT d.id, d.arxiv_id AS "arxivId", d.license
+    FROM documents AS d
+    WHERE d.license IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM full_texts AS f WHERE f.document_id = d.id)
+    ORDER BY d.id;
+`;
+
+// Also deletes its parts.
+export const DELETE_FULL_TEXT_SQL = `DELETE FROM full_texts WHERE document_id = $1;`;
+
+export const INSERT_FULL_TEXT_SQL = `
+    INSERT INTO full_texts (document_id, status, version, license)
+    VALUES ($1, $2, $3, $4);
+`;
+
+// $2 = the parts as JSON, in reading order.
+export const INSERT_PARTS_SQL = `
+    INSERT INTO paper_parts (document_id, position, kind, label, heading, anchor, content)
+    SELECT $1, part.position - 1, value ->> 'kind', value ->> 'label', value ->> 'heading', value ->> 'anchor', value ->> 'content'
+    FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS part (value, position);
+`;

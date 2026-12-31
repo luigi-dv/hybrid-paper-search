@@ -4,3 +4,4 @@ export type { SearchResult } from "./SearchResult";
 export type { Hit } from "./Hit";
 export type { RouterModel, Signals, Strategy } from "./Router";
 export type { IndexedChunk } from "./IndexedChunk";
+export type { FullText, FullTextResult, PaperPart } from "./FullText";
