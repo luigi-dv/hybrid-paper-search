@@ -12,6 +12,7 @@
     "load": "tsx --env-file=.env src/load.ts",
     "embed": "tsx --env-file=.env src/embed.ts",
     "backfill": "tsx --env-file=.env src/backfill.ts",
+    "licenses": "SERVICE_NAME=hps-licenses tsx --env-file=.env src/licenses.ts",
     "queue": "SERVICE_NAME=hps-publisher tsx --env-file=.env src/publish.ts",
     "lookup": "SERVICE_NAME=hps-lookup tsx --env-file=.env src/lookup.ts",
     "worker": "SERVICE_NAME=hps-worker tsx --env-file=.env src/worker.ts",

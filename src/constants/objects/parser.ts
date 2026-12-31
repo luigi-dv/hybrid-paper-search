@@ -8,3 +8,12 @@ export const parser = new XMLParser({
     // as an object instead of an array of one element.
     isArray: (tagName) => ["entry", "author", "category"].includes(tagName),
 });
+
+/** For the arXiv service that gives licenses. */
+export const recordParser = new XMLParser({
+    ignoreAttributes: (name) => name !== "code",
+    attributeNamePrefix: "",
+    // Otherwise the id "2612.43880" becomes the number 2612.4388, which is no paper.
+    parseTagValue: false,
+    isArray: (tagName) => tagName === "record",
+});

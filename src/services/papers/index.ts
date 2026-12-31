@@ -52,16 +52,20 @@ export function isArxivUnavailable(err: unknown): boolean {
 
 let nextTurn = 0;
 
-/** One request to arXiv, after waiting for our turn. */
-async function query(params: Record<string, string>): Promise<Paper[]> {
+/** One request to any arXiv service, after waiting for our turn: the limit counts them together. */
+export async function askArxiv(url: string, params: Record<string, string>, timeoutMs: number): Promise<Response> {
     const wait = nextTurn - Date.now();
     nextTurn = Math.max(Date.now(), nextTurn) + ARXIV_DELAY_MS;
     if (wait > 0) await sleep(wait);
 
-    const res = await fetch(`${ARXIV_API_URL}?${new URLSearchParams(params)}`, {
+    return fetch(`${url}?${new URLSearchParams(params)}`, {
         headers: { "user-agent": "hps-loader/0.1" },
-        signal: AbortSignal.timeout(ARXIV_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
     });
+}
+
+async function query(params: Record<string, string>): Promise<Paper[]> {
+    const res = await askArxiv(ARXIV_API_URL, params, ARXIV_TIMEOUT_MS);
     const { feed } = res.ok ? parser.parse(await res.text()) : {};
     // Without this check an error page would look like "none of these papers exist".
     if (!feed) throw new ArxivError(res.status);

@@ -228,3 +228,18 @@ export const UPDATE_METADATA_SQL = `
     SET categories = $2, updated_date = $3, doi = $4, journal_ref = $5, author_words = $6
     WHERE arxiv_id = $1;
 `;
+
+export const MISSING_LICENSES_SQL = `
+    SELECT arxiv_id AS "arxivId", published_date::text AS "publishedDate"
+    FROM documents
+    WHERE license IS NULL
+    ORDER BY id;
+`;
+
+// $1 = arXiv ids, $2 = their licenses, in the same order.
+export const SAVE_LICENSES_SQL = `
+    UPDATE documents AS d
+    SET license = found.license
+    FROM unnest($1::text[], $2::text[]) AS found (arxiv_id, license)
+    WHERE d.arxiv_id = found.arxiv_id;
+`;

@@ -14,6 +14,13 @@ export const ARXIV_DELAY_MS = milliseconds("ARXIV_DELAY_MS", 3000);
 export const ARXIV_TIMEOUT_MS = 20_000;
 export const ARXIV_IDS_PER_REQUEST = 100;
 
+// Licenses come from another arXiv service, which gives one paper or everything since a day.
+export const ARXIV_RECORDS_URL = "https://oaipmh.arxiv.org/oai";
+export const ARXIV_RECORDS_TIMEOUT_MS = 60_000;
+// With more papers than this from the last days, reading everything since then is faster than asking one by one.
+export const LICENSE_LIST_MIN = 50;
+export const LICENSE_LIST_DAYS = 14;
+
 // The longest search text. The model reads about 500 tokens, and nobody types that much.
 export const MAX_QUERY_LENGTH = 500;
 

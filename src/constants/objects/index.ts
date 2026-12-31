@@ -1,1 +1,1 @@
-export { parser } from "./parser";
+export { parser, recordParser } from "./parser";
