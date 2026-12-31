@@ -10,4 +10,5 @@ export const ZONES = 3;
 
 // Requests one address may send per minute to one region. More are refused before they reach a server.
 export const REQUESTS_PER_MINUTE = 60;
+export const SUGGESTIONS_PER_MINUTE = 300; // one for almost every letter somebody types, and cheap
 export const RERANKS_PER_MINUTE = 10; // the most expensive kind of search

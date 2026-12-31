@@ -76,9 +76,12 @@ test("one address cannot send too many requests, and even fewer reranks", () => 
         rule.Statement.RateBasedStatement.Limit,
         rule.Statement.RateBasedStatement.EvaluationWindowSec,
         rule.Action.Block.CustomResponse.ResponseCode,
-        rule.Statement.RateBasedStatement.ScopeDownStatement?.ByteMatchStatement.SearchString,
+        rule.Statement.RateBasedStatement.ScopeDownStatement.ByteMatchStatement?.SearchString,
+        rule.Statement.RateBasedStatement.ScopeDownStatement.NotStatement?.Statement.ByteMatchStatement.SearchString,
     ]);
-    assert.deepEqual(rules, [[10, 60, 429, "true"], [60, 60, 429, undefined]]);
+    assert.deepEqual(rules, [
+        [10, 60, 429, "true", undefined], [60, 60, 429, undefined, "/suggest/"], [300, 60, 429, "/suggest/", undefined],
+    ]);
     template.resourceCountIs("AWS::WAFv2::WebACLAssociation", 1);
 });
 

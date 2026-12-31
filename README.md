@@ -152,6 +152,16 @@ three again after adding papers.
 `/search` then also looks in the full text. When a passage fits the query better than the abstract, the result has a
 `passage`: its section, its text, a link to that place on arXiv, and the license.
 
+Filters: `category`, `yearFrom`, `yearTo`, and `author` (words of one name) or `authorName` (exactly that name). These say
+what there is to choose from, while somebody types:
+
+```bash
+curl -s 'localhost:3000/suggest/authors?q=li'            # name and number of papers
+curl -s 'localhost:3000/suggest/categories?q=retrieval'  # also by code: q=cs.IR
+```
+
+arXiv gives names and not identities, so two people with the same name are one author here.
+
 `/search` also takes `rerank=true`, and its answer has `strategy` and `reranked`. The
 first reranked search downloads and loads a 1.1 GB model. If that takes too long, the
 results keep their first order and `reranked` is `false`.

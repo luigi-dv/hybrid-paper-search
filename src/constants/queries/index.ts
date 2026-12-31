@@ -182,12 +182,14 @@ export const MARK_NOT_FOUND_SQL = `
 `;
 
 // Which papers a user's filters allow. Every filter is optional: null means "any".
-// $1 = category, $2 = words of an author's name, $3 and $4 = first and last date.
+// $1 = category, $2 = words of an author's name, $3 and $4 = first and last date, $5 = the names that fit, as stored.
+// The words alone have an index, but could come from two different authors.
 const FILTER = `
     ($1::text IS NULL OR d.categories @> ARRAY[$1::text])
     AND ($2::text[] IS NULL OR d.author_words @> $2::text[])
     AND ($3::date IS NULL OR d.published_date >= $3::date)
-    AND ($4::date IS NULL OR d.published_date <= $4::date)`;
+    AND ($4::date IS NULL OR d.published_date <= $4::date)
+    AND ($5::text[] IS NULL OR d.authors && $5::text[])`;
 
 export const FILTERED_CHUNKS_SQL = `
     SELECT c.id AS "chunkId"
@@ -197,21 +199,21 @@ export const FILTERED_CHUNKS_SQL = `
     WHERE ${FILTER};
 `;
 
-// `nearestSql` with filters. $5 = the query vector, $6 = how many rows.
+// `nearestSql` with filters. $6 = the query vector, $7 = how many rows.
 export const nearestFilteredSql = (active: { model: string; dimensions: number }): string => {
     const { embedding, size, model } = vectorsOf(active);
     return `
     SELECT
         c.id AS "chunkId",
-        1 - (v.${embedding} <=> $5::${size}) AS score
+        1 - (v.${embedding} <=> $6::${size}) AS score
     FROM chunk_vectors AS v
              INNER JOIN chunks AS c
                         ON c.id = v.chunk_id
              INNER JOIN documents AS d
                         ON d.id = c.document_id
     WHERE v.model = ${model} AND ${FILTER}
-    ORDER BY v.${embedding} <=> $5::${size}
-    LIMIT $6;
+    ORDER BY v.${embedding} <=> $6::${size}
+    LIMIT $7;
 `;
 };
 
@@ -308,11 +310,11 @@ export const INSERT_PASSAGE_VECTOR_SQL = `
 
 /**
  * The passages nearest to a query, with the abstract of their paper. $1 = the query vector, $2 = how many.
- * With filters: $1 to $4 are the filters, $5 = the vector, $6 = how many.
+ * With filters: $1 to $5 are the filters, $6 = the vector, $7 = how many.
  */
 export const nearestPassagesSql = (active: { model: string; dimensions: number }, filtered = false): string => {
     const { embedding, size, model } = vectorsOf(active);
-    const [vector, limit] = filtered ? ["$5", "$6"] : ["$1", "$2"];
+    const [vector, limit] = filtered ? ["$6", "$7"] : ["$1", "$2"];
     return `
     WITH nearest AS MATERIALIZED (
         SELECT v.passage_id, v.${embedding} <=> ${vector}::${size} AS distance

@@ -6,6 +6,7 @@ Updated: 2026-12-31
 - PostgreSQL 17 with pgvector (300 papers loaded on 2026-12-30), embedding service, arXiv loader, Docker Compose
 - `GET /search` on those papers, and ingestion through a queue: `npm run queue`, `npm run worker`
 - Two embedding models to choose from, `EMBEDDING_MODEL` in the ML service, switched with `npm run embed`
+- Suggestions while typing: `GET /suggest/authors` and `GET /suggest/categories`
 - Metadata, filters (category, author, years) and search by author name or arXiv id
 - The license of each paper: `npm run licenses`. 151 of 305 allow full text.
 - Users add papers by arXiv link: `POST /papers`, checked by `npm run lookup`
@@ -39,16 +40,17 @@ Regions are in the European Union. Interesting conversations are kept privately,
 [plans/conversations.md](plans/conversations.md).
 
 ## Next
-- The monitor is built on branch `monitor`. **Author:** review it, then merge it into `main`.
-- After that: tags and answers that show their evidence, on their own branches, [plans/ui.md](plans/ui.md)
+- `ui/tags-api` is built: suggestions for authors and topics. **Author:** review it, then merge it into `release/ui`.
+- After that `ui/tags-field`. The plan: tags and answers that show their evidence, on their own branches, [plans/ui.md](plans/ui.md)
 0. Slice 7 of the platform plan: metrics, traces and dashboard. The scale test (slice 6) is postponed.
-1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D102
+1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D106
 2. Check the meaning of chat answers, not only their numbers. Search quality on our own papers is not measured either.
 3. **Author:** keep, replace or remove the reranker. None of six gave a confirmed gain (see `FACTS.md`).
 4. Final evaluation on SciFact test, once, after the review
 5. **Author:** learning log entry
 
 ## Known gaps
+- "Lukasz" does not find "Łukasz", nor o for ø or ae for æ: only accents are ignored. A fix also needs `npm run backfill`.
 - New papers have no license until `npm run licenses` runs again. Nothing runs it on AWS yet.
 - A license belongs to the newest version of a paper, so the full text must come from that version too
 - Chat answers can cite the right paper and still misstate it, and `npm run eval:chat` does not see that (`FACTS.md`)

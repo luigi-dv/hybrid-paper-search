@@ -8,6 +8,7 @@ Interactive version: open `docs/infrastructure.html` in a browser.
 
 - `cdk/lib/RegionStack.ts`: everything one region needs. Ireland and Frankfurt get the same stack.
   A firewall (WAF) limits each address to 60 requests per minute, 10 of them with reranking.
+  Suggestions while typing are counted apart, up to 300.
 - `cdk/lib/GlobalStack.ts`: Route 53. Sends users to the fastest healthy region.
 - `emulator/`: one emulator per region, and checks that break things on purpose.
 

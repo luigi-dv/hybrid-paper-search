@@ -279,6 +279,14 @@ Source: `npm run eval:fulltext`, on our 305 papers. 145 of them have full text: 
 - Through the API on the held-out 27: first for 25, median 60 ms for the whole request. With reranking first for 26, 0.7 s each.
 - All 114 links to a section in those results point to a place that exists on the page.
 
+## Suggestions for authors, 2026-12-31
+
+Our own 305 papers have 1,315 author names, 112 of them on 2 or more papers, and an M3 Pro answered one request at a time.
+
+- Time of 600 suggestions, for 1 to 8 typed letters: median 0.9 ms, 95% within 1.2 ms, slowest 4.6 ms. The goal was 100 ms.
+- 170 names checked: the number of papers next to the name was always the number that `authorName` finds, all by that name.
+- 7 names have letters such as ł, ø or æ. They are found only when typed with that letter.
+
 ## What the monitor costs, 2026-12-31
 
 480 searches one after another on an M3 Pro, in 16 blocks with the monitor's page open or closed in turns.
