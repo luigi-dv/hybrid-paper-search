@@ -254,3 +254,11 @@ Source: `npm run licenses`, then a count in the database.
 - 305 papers took 42 s: 300 recent ones from arXiv's list, 5 one by one.
 - Attention Is All You Need, BERT, DPR and RAG use arXiv's default license, so they keep only their abstract.
 - 12 of the 151 open papers, picked at random, all have a web version on arXiv with sections, figures and captions.
+
+## The page, 2026-12-31
+
+Source: the built page in headless Chrome on the M3 Pro, with the API on the same machine.
+
+- All scripts together: 50 kB compressed. The one font file for Latin text: 36 kB.
+- axe-core found no violations on the 4 pages and the command list, light and dark. Not tried with a real screen reader.
+- A search took 55 to 145 ms, most of it for the embedding.

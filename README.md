@@ -158,7 +158,7 @@ curl -s localhost:3000/papers -H 'content-type: application/json' -d '{"source":
 curl -s 'localhost:3000/papers/status?source=1706.03762'    # queued, ready or not_found
 ```
 
-**Ask questions** (needs [Ollama](https://ollama.com), which runs the chat model on your computer)
+**Use the page**, and ask questions (asking needs [Ollama](https://ollama.com), which runs the chat model on your computer)
 
 ```bash
 ollama serve                    # in its own terminal
@@ -166,6 +166,9 @@ ollama pull qwen3.5:4b          # once, 4 GB
 npm --prefix web install        # once
 npm --prefix web run dev        # then open http://localhost:5173
 ```
+
+The page shows what the API measures: `/search` and `/chat` send the time of each stage in the standard `Server-Timing`
+header, and `/health/parts` says which parts work. ⌘K or Ctrl K lists all commands and their keys.
 
 `POST /chat` with `{"question": "..."}` finds 5 papers, then streams the events `sources`, `text` and `done`. The answer
 uses only the abstracts of those papers. If they do not contain it, the status is `no_answer`. Without a chat model the
@@ -212,7 +215,7 @@ src/                     loader and API
     chat/                the chat model (Ollama)
     database/            the PostgreSQL pool
   types/
-web/                     the chat page (SvelteKit)
+web/                     the page: search, ask, add a paper, status (SvelteKit)
 ml/                      embedding service (Python, FastAPI), with its own Dockerfile
 ```
 
