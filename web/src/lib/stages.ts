@@ -17,7 +17,7 @@ export function searchStages(stages: Record<string, number>, ms: number): Stage[
     const all: Stage[] = [
         { name: "Words", ms: sum(stages, ["index", "filter", "bm25"]), color: 1 },
         { name: "Embedding", ms: sum(stages, ["embed"]), color: 2 },
-        { name: "Vectors", ms: sum(stages, ["vector"]), color: 3 },
+        { name: "Vectors", ms: sum(stages, ["vector", "passages"]), color: 3 },
         { name: "Reranking", ms: sum(stages, ["rerank"]), color: 4 },
         { name: "Rest", ms: Math.max(0, ms - known) },
     ];

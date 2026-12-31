@@ -2,7 +2,7 @@ import type pg from "pg";
 
 import {
     ACTIVATE_MODEL_SQL, ACTIVE_MODEL_SQL, ADD_MODEL_SQL, createVectorIndexSql, DEACTIVATE_MODELS_SQL,
-    HOLD_ACTIVE_MODEL_SQL, LOCK_MODELS_SQL, MISSING_VECTORS_SQL,
+    HOLD_ACTIVE_MODEL_SQL, LOCK_MODELS_SQL, MISSING_PASSAGE_VECTORS_SQL, MISSING_VECTORS_SQL,
 } from "@/constants";
 
 type Db = Pick<pg.Pool, "query">;
@@ -43,16 +43,19 @@ export async function lockModels(client: Db): Promise<void> {
 /** Makes room for the vectors of a model. Safe to repeat. */
 export async function addModel(db: Db, { model, dimensions }: StoredModel): Promise<void> {
     await db.query(ADD_MODEL_SQL, [model, dimensions]);
-    await db.query(createVectorIndexSql({ model, dimensions }));
+    await db.query(createVectorIndexSql("chunk_vectors", { model, dimensions }));
+    await db.query(createVectorIndexSql("passage_vectors", { model, dimensions }));
 }
 
 /**
- * Makes this the model of searches and new papers, unless a chunk still has no vector of it.
+ * Makes this the model of searches and new papers, unless a chunk or a passage still has no vector of it.
  * Call it inside a transaction. The lock waits for papers that are being saved, so none is missed.
  */
 export async function activateModel(client: Db, model: string): Promise<boolean> {
     await lockModels(client);
-    if ((await client.query(MISSING_VECTORS_SQL, [model, 1])).rows.length > 0) return false;
+    for (const missing of [MISSING_VECTORS_SQL, MISSING_PASSAGE_VECTORS_SQL]) {
+        if ((await client.query(missing, [model, 1])).rows.length > 0) return false;
+    }
     await client.query(DEACTIVATE_MODELS_SQL);
     await client.query(ACTIVATE_MODEL_SQL, [model]);
     return true;

@@ -1,5 +1,5 @@
 -- 007_full_text.sql: the full text of papers with an open license, by section, with the captions.
--- Not searched yet: search still uses only `chunks`.
+-- Search uses it in smaller pieces, see 008_passages.sql.
 BEGIN;
 
 -- One row for each paper we tried, so that a paper without a page is not asked for every time.

@@ -37,11 +37,11 @@
 
 <svelte:head>
     <title>Ask - Paper search</title>
-    <meta name="description" content="Ask a question and get an answer from arXiv abstracts, with its sources." />
+    <meta name="description" content="Ask a question and get an answer from arXiv papers, with its sources." />
 </svelte:head>
 
 <h1><label for="question">Ask the papers</label></h1>
-<p class="note">A small model answers from the 5 abstracts that fit best. It can misread them, so check the source.</p>
+<p class="note">A small model answers from a few abstracts and sections that fit best. It can misread them, so check the source.</p>
 
 {#each conversation.turns as turn (turn.id)}
     <div id="turn-{turn.id}" class="turn"><Answer {turn} /></div>

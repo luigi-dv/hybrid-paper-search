@@ -6,7 +6,7 @@ import type pg from "pg";
 
 import {
     ACTIVATE_MODEL_SQL, ACTIVE_MODEL_SQL, HOLD_ACTIVE_MODEL_SQL, INSERT_CHUNK_SQL, INSERT_DOCUMENT_SQL,
-    INSERT_VECTOR_SQL, LOCK_MODELS_SQL, MISSING_VECTORS_SQL, nearestSql,
+    INSERT_VECTOR_SQL, LOCK_MODELS_SQL, MISSING_PASSAGE_VECTORS_SQL, MISSING_VECTORS_SQL, nearestSql,
 } from "@/constants";
 import { consume } from "@/ingest/consume";
 import { parsePaper } from "@/ingest/parsePaper";
@@ -127,14 +127,15 @@ test("papers are saved with the active model only, and the first ones choose it"
     }
 });
 
-test("a model is not active while a chunk has no vector of it", async () => {
-    const run = async (missing: object[]) => {
+test("a model is not active while a chunk or a passage has no vector of it", async () => {
+    const run = async (without?: string) => {
         const done: string[] = [];
-        const query = async (sql: string) => { done.push(sql); return { rows: sql === MISSING_VECTORS_SQL ? missing : [] }; };
+        const query = async (sql: string) => { done.push(sql); return { rows: sql === without ? [{ id: "1" }] : [] }; };
         return [await activateModel({ query } as unknown as pg.Pool, "m@1"), done.includes(ACTIVATE_MODEL_SQL), done[0]];
     };
-    assert.deepEqual(await run([{ id: "1" }]), [false, false, LOCK_MODELS_SQL]);
-    assert.deepEqual(await run([]), [true, true, LOCK_MODELS_SQL]);
+    assert.deepEqual(await run(MISSING_VECTORS_SQL), [false, false, LOCK_MODELS_SQL]);
+    assert.deepEqual(await run(MISSING_PASSAGE_VECTORS_SQL), [false, false, LOCK_MODELS_SQL]);
+    assert.deepEqual(await run(), [true, true, LOCK_MODELS_SQL]);
 });
 
 test("the name of a model cannot change the query", () => {

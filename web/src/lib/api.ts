@@ -7,6 +7,20 @@ export interface Paper {
     /** ISO date */
     publishedDate: string;
     categories: string[];
+    /** The part of the full text that fits the search better than the abstract. */
+    passage?: Passage;
+}
+
+/** "Results > Ablation" -> "Section 4.2: Ablation" */
+export const placeOf = ({ label, heading }: Passage): string =>
+    [label, heading.split(" > ").at(-1)].filter(Boolean).join(": ") || "Full text";
+
+export interface Passage {
+    label: string | null;
+    heading: string;
+    text: string;
+    url: string;
+    license: string;
 }
 
 /** "bm25" means that only words were compared, because the embedding model did not answer. */

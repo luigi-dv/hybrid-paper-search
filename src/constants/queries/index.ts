@@ -108,11 +108,11 @@ const vectorsOf = ({ model, dimensions }: { model: string; dimensions: number })
     };
 };
 
-export const createVectorIndexSql = (stored: { model: string; dimensions: number }): string => {
+export const createVectorIndexSql = (table: "chunk_vectors" | "passage_vectors", stored: { model: string; dimensions: number }): string => {
     const { embedding, model } = vectorsOf(stored);
-    const name = `chunk_vectors_${createHash("sha256").update(stored.model).digest("hex").slice(0, 12)}`;
+    const name = `${table}_${createHash("sha256").update(stored.model).digest("hex").slice(0, 12)}`;
     return `
-    CREATE INDEX IF NOT EXISTS ${name} ON chunk_vectors
+    CREATE INDEX IF NOT EXISTS ${name} ON ${table}
         USING hnsw ((${embedding}) vector_cosine_ops) WHERE model = ${model};`;
 };
 
@@ -268,4 +268,93 @@ export const INSERT_PARTS_SQL = `
     INSERT INTO paper_parts (document_id, position, kind, label, heading, anchor, content)
     SELECT $1, part.position - 1, value ->> 'kind', value ->> 'label', value ->> 'heading', value ->> 'anchor', value ->> 'content'
     FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS part (value, position);
+`;
+
+// Sections and captions that are not cut into passages yet, after the id $1. $2 = how many.
+export const UNCUT_PARTS_SQL = `
+    SELECT p.id, p.content
+    FROM paper_parts AS p
+    WHERE p.id > $1 AND NOT EXISTS (SELECT 1 FROM passages WHERE part_id = p.id)
+    ORDER BY p.id
+    LIMIT $2;
+`;
+
+// $1 = the part, $2 = its passages in reading order.
+export const INSERT_PASSAGES_SQL = `
+    INSERT INTO passages (part_id, position, content)
+    SELECT $1, position - 1, content
+    FROM unnest($2::text[]) WITH ORDINALITY AS passage (content, position)
+        ON CONFLICT DO NOTHING;
+`;
+
+// Like MISSING_VECTORS_SQL. The model also reads the title and the heading: "It improves by 3%" alone says little.
+export const MISSING_PASSAGE_VECTORS_SQL = `
+    SELECT s.id, concat_ws(E'\\n', d.title, p.heading, s.content) AS content
+    FROM passages AS s
+             INNER JOIN paper_parts AS p
+                        ON p.id = s.part_id
+             INNER JOIN documents AS d
+                        ON d.id = p.document_id
+    WHERE NOT EXISTS (SELECT 1 FROM passage_vectors AS v WHERE v.model = $1 AND v.passage_id = s.id)
+    ORDER BY s.id
+    LIMIT $2;
+`;
+
+export const INSERT_PASSAGE_VECTOR_SQL = `
+    INSERT INTO passage_vectors (passage_id, model, embedding)
+    VALUES ($1, $2, $3::vector)
+        ON CONFLICT DO NOTHING;
+`;
+
+/**
+ * The passages nearest to a query, with the abstract of their paper. $1 = the query vector, $2 = how many.
+ * With filters: $1 to $4 are the filters, $5 = the vector, $6 = how many.
+ */
+export const nearestPassagesSql = (active: { model: string; dimensions: number }, filtered = false): string => {
+    const { embedding, size, model } = vectorsOf(active);
+    const [vector, limit] = filtered ? ["$5", "$6"] : ["$1", "$2"];
+    return `
+    WITH nearest AS MATERIALIZED (
+        SELECT v.passage_id, v.${embedding} <=> ${vector}::${size} AS distance
+        FROM passage_vectors AS v${filtered ? `
+                 INNER JOIN passages AS s
+                            ON s.id = v.passage_id
+                 INNER JOIN paper_parts AS p
+                            ON p.id = s.part_id
+                 INNER JOIN documents AS d
+                            ON d.id = p.document_id` : ""}
+        WHERE v.model = ${model}${filtered ? ` AND ${FILTER}` : ""}
+        ORDER BY v.${embedding} <=> ${vector}::${size}
+        LIMIT ${limit}
+    )
+    SELECT n.passage_id AS "passageId", c.id AS "chunkId", 1 - n.distance AS score
+    FROM nearest AS n
+             INNER JOIN passages AS s
+                        ON s.id = n.passage_id
+             INNER JOIN paper_parts AS p
+                        ON p.id = s.part_id
+             INNER JOIN chunks AS c
+                        ON c.document_id = p.document_id AND c.position = 0
+    ORDER BY n.distance;
+`;
+};
+
+// What to show of these passages, and to whom the text belongs. $1 = their ids.
+export const SELECT_PASSAGES_SQL = `
+    SELECT
+        s.id AS "passageId",
+        d.arxiv_id AS "arxivId",
+        p.label,
+        p.heading,
+        s.content AS text,
+        'https://arxiv.org/html/' || d.arxiv_id || 'v' || f.version || coalesce('#' || p.anchor, '') AS url,
+        f.license
+    FROM passages AS s
+             INNER JOIN paper_parts AS p
+                        ON p.id = s.part_id
+             INNER JOIN full_texts AS f
+                        ON f.document_id = p.document_id
+             INNER JOIN documents AS d
+                        ON d.id = p.document_id
+    WHERE s.id = ANY($1::bigint[]);
 `;

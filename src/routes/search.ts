@@ -80,6 +80,16 @@ const hybridSchema = {
                             authors: { type: "array", items: { type: "string" } },
                             publishedDate: { type: "string" },
                             categories: { type: "array", items: { type: "string" } },
+                            passage: {
+                                type: "object",
+                                properties: {
+                                    label: { type: ["string", "null"] },
+                                    heading: { type: "string" },
+                                    text: { type: "string" },
+                                    url: { type: "string" },
+                                    license: { type: "string" },
+                                },
+                            },
                         },
                     },
                 },
@@ -103,10 +113,11 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
             const { q, limit, rerank, ...filters } = request.query;
             const indexTiming: Record<string, number> = {};
             const index = await timed(indexTiming, "index", paperIndex);
-            const { timings, named, ...response } = await hybridSearch(app.db, index, ml, q, {
+            const { timings, named, passageIds: _, ...response } = await hybridSearch(app.db, index, ml, q, {
                 limit,
                 rerank,
                 filters,
+                fullText: true,
                 onFailure: (err, message) => request.log.error(err, message),
             });
             const stagesMs = { ...indexTiming, ...timings };
