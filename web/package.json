@@ -16,7 +16,6 @@
     },
     "devDependencies": {
         "@fontsource-variable/hanken-grotesk": "^6.0.2",
-        "@fontsource-variable/stix-two-text": "^6.0.2",
         "@sveltejs/adapter-static": "^4.0.2",
         "@sveltejs/kit": "^3.2.0",
         "@sveltejs/vite-plugin-svelte": "^7.3.1",

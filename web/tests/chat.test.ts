@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { type ChatEvent, pieces, readEvents } from "../src/lib/chat.ts";
 
 test("events are read whole, however the network cuts them", async () => {
-    const sent = 'event: text\ndata: {"text":"né\\n\\n[1]"}\n\nevent: done\ndata: {"status":"answered","cited":[1]}\n\n';
+    const sent = 'event: text\ndata: {"text":"né\\n\\n[1]"}\n\nevent: done\ndata: {"status":"answered","cited":[1],"model":"m","searchMs":4,"ms":9}\n\n';
     const bytes = new TextEncoder().encode(sent);
     for (const size of [1, 7, bytes.length]) {
         const body = new ReadableStream<Uint8Array>({
@@ -15,7 +15,7 @@ test("events are read whole, however the network cuts them", async () => {
         });
         const events: ChatEvent[] = [];
         for await (const event of readEvents(body)) events.push(event);
-        assert.deepEqual(events, [{ type: "text", text: "né\n\n[1]" }, { type: "done", status: "answered", cited: [1] }]);
+        assert.deepEqual(events, [{ type: "text", text: "né\n\n[1]" }, { type: "done", status: "answered", cited: [1], model: "m", searchMs: 4, ms: 9 }]);
     }
 });
 

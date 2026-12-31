@@ -1,19 +1,25 @@
+import { call, type Paper, postJson, type Strategy } from "./api.ts";
+
 /** The events of `POST /chat`. The API defines them in `src/chat/answer.ts`. */
 export type Status = "answered" | "unsourced" | "no_answer" | "search_only" | "interrupted";
 
-export interface Source {
+export interface Source extends Paper {
     number: number;
-    arxivId: string;
-    title: string;
-    url: string;
-    authors: string[];
-    publishedDate: string | null;
+}
+
+/** Milliseconds from the start, measured by the API. */
+export interface Measured {
+    model: string;
+    searchMs: number;
+    /** Missing when nothing was written. */
+    firstWordMs?: number;
+    ms: number;
 }
 
 export type ChatEvent =
-    | { type: "sources"; sources: Source[] }
+    | { type: "sources"; sources: Source[]; strategy: Strategy }
     | { type: "text"; text: string }
-    | { type: "done"; status: Status; cited: number[] };
+    | ({ type: "done"; status: Status; cited: number[] } & Measured);
 
 /** Reads server-sent events. EventSource cannot be used: it only sends GET. */
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatEvent> {
@@ -37,19 +43,9 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
     }
 }
 
-/** A problem that the user can read. */
-export class ChatError extends Error {}
-
 export async function* ask(question: string, signal: AbortSignal): AsyncGenerator<ChatEvent> {
-    const res = await fetch("/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question }),
-        signal,
-    });
-    if (res.status === 429) throw new ChatError("Too many questions in a short time. Wait a minute, then ask again.");
-    if (!res.ok || !res.body) throw new ChatError("The paper search is not available right now. Try again in a moment.");
-    yield* readEvents(res.body);
+    const res = await call(fetch, "/chat", { ...postJson({ question }), signal });
+    if (res.body) yield* readEvents(res.body);
 }
 
 export type Piece = { text: string } | { cite: number };

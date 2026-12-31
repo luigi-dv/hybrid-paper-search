@@ -1,185 +1,177 @@
 <script lang="ts">
-    import { tick } from "svelte";
+    import { building } from "$app/env";
+    import { afterNavigate } from "$app/navigation";
+    import { navigating, page } from "$app/state";
 
-    import TurnView from "#lib/Turn.svelte";
-    import { Turn } from "#lib/turns.svelte.ts";
+    import { FILTERS } from "#lib/api.ts";
+    import PaperItem from "#lib/PaperItem.svelte";
+    import Stages from "#lib/Stages.svelte";
+    import { duration, searchStages } from "#lib/stages.ts";
 
-    const EXAMPLES = [
-        "Can page titles help two-hop retrieval?",
-        "Do confidence intervals make LLM judges think a claim is novel?",
-        "How often do agents check a colleague's false note?",
-    ];
+    import type { PageProps } from "./$types";
 
-    let turns = $state.raw<Turn[]>([]);
-    let question = $state("");
-    let field: HTMLTextAreaElement;
+    let { data }: PageProps = $props();
 
-    const current = $derived(turns.at(-1));
-    const writing = $derived(current?.status === "writing");
+    const EXAMPLES = ["long-term memory for agents", "do LLM judges prefer confident claims", "vaswani"];
+    const MOST = 50;
 
-    async function send(text = question) {
-        if (writing || !text.trim()) return;
-        const turn = new Turn(turns.length + 1, text.trim());
-        turns = [...turns, turn];
-        question = "";
-        void turn.run();
-        await tick();
-        document.getElementById(`turn-${turn.id}`)?.scrollIntoView();
-        field.focus({ preventScroll: true });
-    }
+    const params = $derived(building ? new URLSearchParams() : page.url.searchParams);
+    const value = (name: string) => params.get(name) ?? "";
+    const q = $derived(value("q"));
+    const filters = $derived(FILTERS.filter((name) => value(name)));
+    const found = $derived(data.found);
+    const searching = $derived(navigating.to?.url.pathname === "/" && navigating.to.url.search !== "");
 
-    function onkeydown(event: KeyboardEvent) {
-        // While an input method is composing, Enter only confirms the characters.
-        if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
-        event.preventDefault();
-        void send();
-    }
+    const message = $derived.by(() => {
+        if (searching) return "Searching";
+        if (!found) return "";
+        const count = found.papers.length;
+        return `${count === 0 ? "No papers" : count === 1 ? "1 paper" : `${count} papers`} in ${duration(found.ms)}`;
+    });
+    const all = $derived.by(() => {
+        const more = new URLSearchParams(String(params));
+        more.set("limit", String(MOST));
+        return `/?${more}`;
+    });
+
+    let field: HTMLInputElement;
+    afterNavigate(({ to }) => {
+        // Ready to type, but without opening the keyboard of a phone.
+        if (!to?.url.search && matchMedia("(pointer: fine)").matches) field.focus();
+    });
 </script>
 
 <svelte:head>
-    <title>Hybrid Paper Search</title>
-    <meta name="description" content="Ask a question and get an answer from arXiv abstracts, with its sources." />
+    <title>{q ? `${q} - Paper search` : "Paper search"}</title>
+    <meta name="description" content="Search arXiv papers by words and by meaning." />
 </svelte:head>
 
-<main>
-    {#if turns.length === 0}
-        <section>
-            <h1>Ask the papers</h1>
-            <p>Answers are written from the arXiv abstracts stored here, and show which papers they used.</p>
-            <ul>
-                {#each EXAMPLES as example (example)}
-                    <li><button type="button" onclick={() => send(example)}>{example}</button></li>
-                {/each}
-            </ul>
-        </section>
-    {/if}
-    {#each turns as turn (turn.id)}
-        <div id="turn-{turn.id}" class="turn"><TurnView {turn} /></div>
-    {/each}
-</main>
-
-<form onsubmit={(event) => { event.preventDefault(); void send(); }}>
-    <div class="ask">
-        <label for="question">Your question</label>
-        <textarea id="question" rows="1" maxlength="500" bind:this={field} bind:value={question} {onkeydown}></textarea>
-        {#if writing}
-            <button type="button" onclick={() => current?.stop()}>Stop</button>
-        {:else}
-            <button disabled={!question.trim()}>Ask</button>
-        {/if}
+<h1><label for="q">Search papers</label></h1>
+<!-- A plain GET form: it also works before the scripts have loaded. -->
+<form
+    data-sveltekit-reset="false"
+    onformdata={({ formData }) => { for (const [name, text] of [...formData]) if (text === "") formData.delete(name); }}
+>
+    <div class="field">
+        <input
+            id="q" name="q" type="search" required maxlength="500" autocomplete="off" enterkeyhint="search"
+            data-field bind:this={field} value={q}
+        />
+        <button>Search</button>
     </div>
-    <p>Answers can misread a paper, so check the source. Each question is answered on its own, and nothing you ask is saved.</p>
+    <details open={filters.length > 0}>
+        <summary>Filters{filters.length > 0 ? ` (${filters.length})` : ""}</summary>
+        <div class="filters">
+            <label>Author <input name="author" maxlength="100" value={value("author")} /></label>
+            <label>
+                Category
+                <input name="category" maxlength="30" placeholder="cs.IR" pattern="[A-Za-z\-]+(\.[A-Za-z\-]+)?"
+                    title="An arXiv category, such as cs.IR" value={value("category")} />
+            </label>
+            <label>From year <input name="yearFrom" type="number" min="1900" max="2100" value={value("yearFrom")} /></label>
+            <label>To year <input name="yearTo" type="number" min="1900" max="2100" value={value("yearTo")} /></label>
+            <label class="check"><input name="rerank" type="checkbox" value="true" checked={value("rerank") === "true"} /> Rerank (slower)</label>
+        </div>
+    </details>
 </form>
 
+<div class="result" aria-busy={searching}>
+    <p role="status">{message}</p>
+    {#if data.problem}
+        <p class="problem" role="alert">{data.problem}</p>
+    {:else if found}
+        <Stages stages={searchStages(found.stages, found.ms)} />
+        {#if found.strategy === "bm25" && found.papers.length > 0}
+            <p class="note">Found by words only. The embedding model did not answer, so papers that use other words can be missing.</p>
+        {/if}
+        {#if value("rerank") === "true" && !found.reranked && found.papers.length > 0}
+            <p class="note">Not reranked. The reranking model did not answer in time.</p>
+        {/if}
+        {#if found.papers.length === 0}
+            <p class="note">Try other words{filters.length > 0 ? " or fewer filters" : ""}, or <a href="/add">add the paper you miss</a>.</p>
+        {/if}
+        <ol>
+            {#each found.papers as paper (paper.arxivId)}
+                <li><PaperItem {paper} /></li>
+            {/each}
+        </ol>
+        {#if found.papers.length === 10 && !value("limit")}
+            <a href={all} data-sveltekit-reset="false">Show up to {MOST}</a>
+        {/if}
+    {:else}
+        <ul class="examples" aria-label="Examples">
+            {#each EXAMPLES as example (example)}
+                <li><a href="/?{new URLSearchParams({ q: example })}">{example}</a></li>
+            {/each}
+        </ul>
+    {/if}
+</div>
+
 <style>
-    main,
-    .ask,
-    form p {
-        width: min(62rem, 100% - 2.5rem);
-        margin-inline: auto;
+    details {
+        margin-top: 0.75rem;
     }
-    main {
-        min-height: calc(100dvh - 8.5rem);
+    summary {
+        width: fit-content;
+        color: var(--soft);
+        cursor: pointer;
     }
-    section {
-        padding-block: clamp(3rem, 16vh, 9rem) 3rem;
+    .filters {
+        display: grid;
+        grid-template-columns: 2fr 1.2fr 1fr 1fr;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
     }
-    h1 {
+    .filters label {
+        font-size: 0.9375rem;
+    }
+    .filters input:not([type="checkbox"]) {
+        display: block;
+        width: 100%;
+        margin-top: 0.2rem;
+        padding: 0.45rem 0.6rem;
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 1px solid var(--soft);
+        border-radius: 6px;
+    }
+    .filters ::placeholder {
+        color: var(--soft);
+    }
+    .check {
+        grid-column: 1 / -1;
+        width: fit-content;
+    }
+    .check input {
+        width: 1.1rem;
+        height: 1.1rem;
+        margin: 0 0.35rem 0 0;
+        vertical-align: -0.15em;
+        accent-color: var(--link);
+    }
+    .result {
+        margin-top: 1.5rem;
+    }
+    [role="status"] {
+        min-height: 1.5rem;
         margin: 0;
-        font-size: clamp(2.75rem, 8vw, 4.75rem);
-        font-weight: 500;
-        line-height: 1;
-        letter-spacing: -0.025em;
+        font-weight: 600;
     }
-    section p {
-        max-width: 32rem;
-        margin: 1.25rem 0 2.25rem;
-        font-size: 1.25rem;
-        line-height: 1.5;
-    }
-    ul {
-        margin: 0;
+    ol {
+        margin: 1.75rem 0;
         padding: 0;
         list-style: none;
     }
     li + li {
-        margin-top: 0.75rem;
+        margin-top: 1.25rem;
     }
-    li button {
-        padding: 0.3rem 0.5rem;
-        margin-left: -0.5rem;
-        font: 1.0625rem/1.4 var(--ui);
-        color: var(--ink);
-        text-align: left;
-        background: linear-gradient(var(--marker-soft) 0 0) 0 / 0% 100% no-repeat;
-        border: 0;
-        cursor: pointer;
-        text-decoration: underline var(--rule);
-        text-underline-offset: 0.3em;
+    .examples {
+        margin-top: 0;
     }
-    li button:is(:hover, :focus-visible) {
-        background-size: 100% 100%;
-    }
-    .turn + .turn {
-        border-top: 1px solid var(--rule);
-    }
-    .turn:last-child {
-        min-height: calc(100dvh - 8.5rem);
-    }
-    form {
-        position: sticky;
-        bottom: 0;
-        padding-block: 1rem;
-        font-family: var(--ui);
-        background: var(--paper);
-        border-top: 2px solid var(--ink);
-    }
-    .ask {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        gap: 0.35rem 1rem;
-        align-items: end;
-    }
-    label {
-        grid-column: 1 / -1;
-        font-size: 0.875rem;
-        font-weight: 600;
-    }
-    textarea {
-        field-sizing: content;
-        max-height: 9rem;
-        padding: 0.6rem 0.75rem;
-        font: 1.125rem/1.4 var(--ui);
-        color: inherit;
-        background: none;
-        border: 1px solid var(--graphite);
-        border-radius: 3px;
-        resize: none;
-    }
-    .ask button {
-        min-width: 5.5rem;
-        padding: 0.65rem 1.25rem;
-        font: 600 1.0625rem/1.4 var(--ui);
-        color: var(--paper);
-        background: var(--ink);
-        border: 1px solid var(--ink);
-        border-radius: 3px;
-        cursor: pointer;
-    }
-    .ask button:disabled {
-        color: var(--graphite);
-        background: none;
-        border-color: var(--rule);
-        cursor: default;
-    }
-    form p {
-        margin-block: 0.6rem 0;
-        font-size: 0.875rem;
-        color: var(--graphite);
-    }
-    @media (prefers-reduced-motion: no-preference) {
-        li button {
-            transition: background-size 0.25s ease-out;
+    @media (max-width: 34rem) {
+        .filters {
+            grid-template-columns: 1fr 1fr;
         }
     }
 </style>
