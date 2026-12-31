@@ -1,6 +1,8 @@
 import pg from "pg";
 
+import { DB_CONNECT_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS } from "@/constants";
 import { requireEnv } from "@/helpers";
+import { logger } from "@/services/logger";
 
 // One pool for the whole process. A pool keeps a few connections open and
 // lends them out, because opening a new connection per query is slow.
@@ -11,10 +13,12 @@ export const pool = new pg.Pool({
     database: process.env.PGDATABASE ?? "hps",
     password: requireEnv("POSTGRES_PASSWORD"),
     max: 10,
+    connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+    statement_timeout: DB_STATEMENT_TIMEOUT_MS,
 });
 
 // A connection that sits idle in the pool can still fail (for example when the
 // database restarts). Without this handler that error would crash the process.
 pool.on("error", (err) => {
-    console.error("Unexpected error on an idle database connection:", err.message);
+    logger.error(err, "idle database connection failed");
 });

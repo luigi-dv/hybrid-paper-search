@@ -6,3 +6,9 @@ dist
 .claude
 docs
 ml
+
+data
+harness
+tests
+infra
+web

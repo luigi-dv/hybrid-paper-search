@@ -1,0 +1,63 @@
+# State
+
+Updated: 2026-12-31
+
+## Works today
+- PostgreSQL 17 with pgvector (300 papers loaded on 2026-12-30), embedding service, arXiv loader, Docker Compose
+- `GET /search` on those papers, and ingestion through a queue: `npm run queue`, `npm run worker`
+- Two embedding models to choose from, `EMBEDDING_MODEL` in the ML service, switched with `npm run embed`
+- Metadata, filters (category, author, years) and search by author name or arXiv id
+- The license of each paper: `npm run licenses`. 151 of 305 allow full text.
+- Users add papers by arXiv link: `POST /papers`, checked by `npm run lookup`
+- `GET /search/keyword` and `GET /search/vector`
+- Evaluation on SciFact: `npm run eval`
+- `POST /rerank` in the ML service, checked with the real model
+
+- JSON logs with one request id across the API and the ML service, `/health/live`, `/health/ready`
+
+- A page in `web/`: search, ask, add a paper and status, with keys for everything and the real time of each stage
+- Chat with sources: `POST /chat`, answers checked with `npm run eval:chat`
+
+- AWS Emulator in `infra/emulator`, with checks in `infra/emulator/check`
+
+- AWS infrastructure for Ireland and Frankfurt in CDK, deployed to the emulator with stand-in servers: `infra/README.md`
+
+- ML image with the embedding model inside: starts without a network, same search quality
+- Floods: model work waits in a queue with priorities, and AWS WAF limits each address (rules in CDK)
+- Outages: 503 without details when the database is down; searches skip an ML service that keeps failing
+
+## Partly checked
+- The new `api` health check in `docker-compose.yml` was not run in Docker
+
+## Direction
+Since 2026-12-30: a portfolio project. All arXiv abstracts, two AWS regions in AWS Emulator, chat with
+sources, search designed for 99.99%. Plan: [plans/platform.md](plans/platform.md).
+Regions are in the European Union. Interesting conversations are kept privately, after chat exists:
+[plans/conversations.md](plans/conversations.md).
+
+## Next
+- Full text of the open papers (slice 9b): 145 papers are stored by section, with captions. Next: search in the sections, then chat.
+0. Slice 7 of the platform plan: metrics, traces and dashboard. The scale test (slice 6) is postponed.
+1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D92
+2. Check the meaning of chat answers, not only their numbers. Search quality on our own papers is not measured either.
+3. **Author:** keep, replace or remove the reranker. None of six gave a confirmed gain (see `FACTS.md`).
+4. Final evaluation on SciFact test, once, after the review
+5. **Author:** learning log entry
+
+## Known gaps
+- New papers have no license until `npm run licenses` runs again. Nothing runs it on AWS yet.
+- A license belongs to the newest version of a paper, so the full text must come from that version too
+- Chat answers can cite the right paper and still misstate it, and `npm run eval:chat` does not see that (`FACTS.md`)
+- The chat runs on a laptop only: no Bedrock, not in Docker Compose, and the page is not in the AWS stacks
+- Formulas in abstracts appear as LaTeX source, such as `$1.90\times$`
+- The chat has no memory: a follow-up question must be complete by itself
+- `chunks.embedding` and `chunks.embedding_model` are unused since migration 005. Dropping them needs the author's OK.
+- While a new model gets its vectors, search gives keyword results only
+- HNSW indexes take at most 2,000 dimensions, so larger models would need `halfvec`
+- The WAF limits are guesses, and people behind one shared address share them. Outside AWS there is no limit per address.
+- `docs/infrastructure.svg` does not show the WAF yet
+- Each search by name goes through all papers in memory, like the BM25 index. Both must change for large collections.
+- A running API shows the metadata from a backfill only after new papers arrive or a restart
+- `GET /search/keyword` uses `ts_rank` and requires every word to match. `/search` uses BM25.
+- In Docker the ML service has no GPU, and the reranker model is not kept if its volume is removed
+- Open from step 2 of the learning log: review distance metrics and their performance

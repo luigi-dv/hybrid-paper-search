@@ -7,4 +7,11 @@ export interface Paper {
     authors: string[];
     /** ISO date, e.g. "2026-11-20" */
     publishedDate: string;
+    /** arXiv categories, the main one first, e.g. ["cs.IR", "cs.CL"] */
+    categories: string[];
+    /** ISO date of the newest version */
+    updatedDate: string | null;
+    /** Only when the paper was also published somewhere else */
+    doi: string | null;
+    journalRef: string | null;
 }

@@ -1,0 +1,110 @@
+:root {
+    color-scheme: light dark;
+    --page: light-dark(#ffffff, #14171c);
+    --quiet: light-dark(#eef2f7, #222831);
+    --ink: light-dark(#17202b, #e8ecf1);
+    --soft: light-dark(#566273, #a3aebc);
+    --line: light-dark(#c3ccd7, #46505e);
+    --link: light-dark(#1f55c4, #8ab4ff);
+    --bad: light-dark(#b3261e, #ff9a91);
+    /* Where the time went. Checked for color blindness on both backgrounds, and always shown with a name. */
+    --stage-1: light-dark(#2a78d6, #3987e5);
+    --stage-2: light-dark(#1baf7a, #199e70);
+    --stage-3: light-dark(#eda100, #c98500);
+    --stage-4: light-dark(#4a3aa7, #9085e9);
+}
+*,
+::before,
+::after {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    font: 1rem/1.5 "Hanken Grotesk Variable", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--page);
+}
+a {
+    color: var(--link);
+}
+h1 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(1.75rem, 5vw, 2.25rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+:focus-visible {
+    outline: 3px solid var(--link);
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+kbd {
+    min-width: 1.5rem;
+    padding: 0.1rem 0.4rem;
+    font: 0.8125rem/1.4 "Hanken Grotesk Variable", system-ui, sans-serif;
+    color: var(--soft);
+    text-align: center;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+/* One field with one button, the same on every page. */
+.field {
+    display: flex;
+    gap: 0.5rem;
+    align-items: end;
+}
+.field > :is(input, textarea) {
+    flex: 1;
+    min-width: 0;
+    padding: 0.7rem 0.9rem;
+    font: inherit;
+    font-size: 1.125rem;
+    color: inherit;
+    background: none;
+    border: 1px solid var(--soft);
+    border-radius: 6px;
+}
+.field > button {
+    min-width: 5.5rem;
+    padding: 0.7rem 1rem;
+    font: inherit;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--page);
+    background: var(--ink);
+    border: 1px solid var(--ink);
+    border-radius: 6px;
+    cursor: pointer;
+}
+.link {
+    padding: 0.15rem 0;
+    font: inherit;
+    color: var(--link);
+    text-align: left;
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+.examples {
+    margin: 1.5rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.examples li {
+    margin-top: 0.5rem;
+}
+.note {
+    color: var(--soft);
+}
+.problem {
+    color: var(--bad);
+}
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}

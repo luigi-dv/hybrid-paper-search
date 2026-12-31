@@ -10,13 +10,29 @@
   "scripts": {
     "dev": "tsx watch --env-file=.env src/server.ts",
     "load": "tsx --env-file=.env src/load.ts",
-    "typecheck": "tsc --noEmit"
+    "embed": "tsx --env-file=.env src/embed.ts",
+    "backfill": "tsx --env-file=.env src/backfill.ts",
+    "licenses": "SERVICE_NAME=hps-licenses tsx --env-file=.env src/licenses.ts",
+    "fulltext": "SERVICE_NAME=hps-fulltext tsx --env-file=.env src/fulltext.ts",
+    "queue": "SERVICE_NAME=hps-publisher tsx --env-file=.env src/publish.ts",
+    "lookup": "SERVICE_NAME=hps-lookup tsx --env-file=.env src/lookup.ts",
+    "worker": "SERVICE_NAME=hps-worker tsx --env-file=.env src/worker.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "ARXIV_DELAY_MS=1 tsx --test \"tests/**/*.test.ts\"",
+    "eval": "tsx src/eval/main.ts",
+    "eval:chat": "tsx --env-file=.env src/eval/chat.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-sns": "^3.1199.0",
+    "@aws-sdk/client-sqs": "^3.1199.0",
+    "@fastify/rate-limit": "^11.3.1",
     "fast-xml-parser": "^5.12.1",
     "fastify": "^5.12.8",
     "fastify-plugin": "^6.0.1",
-    "pg": "^8.23.1"
+    "parse5": "^8.1.1",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "stemmer": "^2.0.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

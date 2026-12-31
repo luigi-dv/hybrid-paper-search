@@ -3,7 +3,7 @@
 A small FastAPI service that turns text into embeddings. The Node API and the
 loader call it; it has no database and keeps no state besides the model in memory.
 
-- Model: `BAAI/bge-small-en-v1.5` (384 dimensions)
+- Models: `microsoft/harrier-oss-v1-0.6b` (1,024 dimensions) or `BAAI/bge-small-en-v1.5` (384)
 - Output: normalised vectors (length 1), so cosine similarity equals the dot product
 
 ## Run it
@@ -31,6 +31,7 @@ Interactive API docs: http://localhost:8001/docs
 | Method | Path            | Purpose                                              |
 |--------|-----------------|------------------------------------------------------|
 | POST   | `/embed`        | Embed a list of texts                                |
+| POST   | `/rerank`       | Score how relevant texts are to a query              |
 | GET    | `/health/live`  | The process is up                                    |
 | GET    | `/health/ready` | The model is loaded; returns its name                |
 | GET    | `/`             | Simple alive message                                 |
@@ -51,7 +52,8 @@ Request:
 Response: one vector per text, in the same order.
 
 ```json
-{ "embeddings": [[-0.0338, -0.0217, "... 384 numbers"]] }
+{ "model": "BAAI/bge-small-en-v1.5@5c38ec7c405e",
+  "embeddings": [[-0.0338, -0.0217, "... 384 numbers"]] }
 ```
 
 An invalid body (for example an empty `texts` list) returns `422`.
@@ -66,6 +68,21 @@ what the text is for:
 - Embedding what a user typed in the search box: `is_query: true`
 
 The same text gives a different vector in each mode.
+
+### POST /rerank
+
+Request: `{ "query": "...", "texts": ["...", "..."] }`, with 1 to 100 texts.
+Response: `{ "scores": [0.01, 0.47] }`, one score per text in the same order. Higher is better.
+
+The model (`BAAI/bge-reranker-base`, about 1.1 GB) is downloaded and loaded on the
+first call, so that call is slow.
+
+### When it is busy
+
+Model work waits in a queue: searches first, then reranking, then papers. One slot is always kept for searches.
+
+- **429:** too many are waiting. The service works, so try again soon.
+- **503:** no turn in time. The model is stuck or far too slow.
 
 ### Quick check
 
@@ -83,10 +100,22 @@ All settings are optional. To override one, copy `.env.example` to `.env`.
 | Variable               | Default                  | Meaning                         |
 |------------------------|--------------------------|---------------------------------|
 | `LOG_LEVEL`            | `INFO`                   | Python logging level            |
-| `EMBEDDING_MODEL_NAME` | `BAAI/bge-small-en-v1.5` | Model loaded at startup         |
+| `EMBEDDING_MODEL`      | `harrier`                | `harrier` or `bge-small`, see below |
+| `RERANKER_MODEL_NAME`  | `BAAI/bge-reranker-base` | Model loaded on the first `/rerank` call |
+| `WORK_SLOTS`           | `2`                      | Requests the models work on at once, at least 2 |
+| `MAX_WAITING_QUERIES`  | `16`                     | Searches that may wait before the answer is 429 |
+| `MAX_WAITING_RERANKS`  | `2`                      | The same for reranking          |
 
-Changing the model also changes the vector size. The database column is
-`vector(384)`, so a model with another size needs a migration and re-embedding.
+### Choose a model
+
+| `EMBEDDING_MODEL` | Dimensions | For |
+|---|---|---|
+| `harrier` | 1,024 | A Mac or another GPU. Better results, 3.5 GB of GPU memory |
+| `bge-small` | 384 | Docker and small servers. Runs well on one CPU core |
+
+After changing it, restart this service and run `npm run embed` in the main folder. That makes the missing vectors
+and then switches search. Until it is done, search gives keyword results only. Vectors of the other model stay,
+so switching back is quick.
 
 ## Structure
 
@@ -98,11 +127,13 @@ ml/
     module/
       domain/ports/            EmbeddingModel: the interface the app depends on
       application/services/    EmbeddingService: the use case, adds the query prefix
+                               WorkQueue: decides what the models work on first
       infrastructure/          SentenceTransformerModel (the real model), Container (wiring)
     routers/
       routes.py                mounts all routers
       dependencies.py          gives routes access to the container
       embed/                   POST /embed and its request/response schemas
+      rerank/                  POST /rerank and its request/response schemas
       health/                  liveness and readiness
 ```
 

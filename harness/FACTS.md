@@ -1,0 +1,272 @@
+# Facts
+
+Measured or checked data. Each row names its source.
+
+| Fact | Value | Source |
+|---|---|---|
+| Papers loaded | About 300, from `cs.IR` and `cs.CL` | Log, step 4 |
+| Vector query, sequential scan + sort | About 2.8 ms (estimated cost 333) | Log, step 5 |
+| Vector query, HNSW index scan | About 0.96 ms (estimated cost 98) | Log, step 5 |
+| Index choice at 300 rows | PostgreSQL prefers the sequential scan | Log, step 5 |
+| Embedding model download | About 130 MB | README |
+| Keyword scoring | `ts_rank`, which is not BM25: it uses no IDF | `src/constants/queries/index.ts` |
+
+## Query datasets (BEIR copies), checked 2026-12-29
+
+Counted with regular expressions, so the cue rates are estimates. "Missing term"
+means a query word that appears in no document, without stemming.
+
+| | SciFact train | SciFact test | NFCorpus train | NFCorpus test |
+|---|---|---|---|---|
+| Documents in corpus | 5,183 | 5,183 | 3,633 | 3,633 |
+| Queries | 809 | 300 | 2,590 | 323 |
+| Relevant documents per query | 1.14 | 1.13 | 42.69 | 38.19 |
+| Queries with exactly one relevant document | 90% | 92% | 7% | 7% |
+| Median query words | 12 | 12 | 2 | 2 |
+| Comparison / negation cues | 8% / 9% | 11% / 10% | 3% / 1% | 4% / 1% |
+| Cause / time cues | 7% / 7% | 8% / 8% | 1% / 1% | 1% / 1% |
+| Definition cues | 0% | 0% | 1% | 0% |
+| Digits / hyphens / acronyms | 42% / 33% / 39% | 38% / 36% / 38% | 1% / 4% / 4% | 2% / 4% / 4% |
+| Any missing term | 22% | 23% | 16% | 17% |
+
+Identical query text in train and test: 2 in SciFact, 3 in NFCorpus.
+
+## Baseline check on SciFact test, 2026-12-29
+
+Scored once, only to confirm that the pipeline reproduces published results. Do not use for
+router decisions. Computed by a separate script from the saved rankings, not by the project's own metrics.
+
+| Method | Our nDCG@10 | Published | Source of the published value |
+|---|---|---|---|
+| BM25 (Tantivy, since removed) | 0.684 | 0.679 | [Pyserini, BM25 flat](https://castorini.github.io/pyserini/2cr/beir.html) |
+| Dense, bge-small-en-v1.5 | 0.713 | 0.713 | [Model card](https://huggingface.co/BAAI/bge-small-en-v1.5) (self-reported) |
+
+## Comparison on SciFact train, 2026-12-30
+
+Source: `npm run eval`. 807 queries, 5-fold cross-validation, nDCG@10. `ndcg` equals `pytrec_eval` on all 807
+BM25 rankings (largest difference 0).
+
+| Method | nDCG@10 | Minus best fixed, 95% interval |
+|---|---|---|
+| BM25 | 0.695 | -0.072 [-0.087, -0.057] |
+| Dense | 0.747 | -0.020 [-0.032, -0.008] |
+| RRF | 0.751 | -0.016 [-0.024, -0.007] |
+| Weighted fusion (the best fixed method) | 0.767 | |
+| Router, IDF only | 0.768 | +0.001 [-0.004, +0.006] |
+| Router, all signals | 0.766 | -0.000 [-0.006, +0.005] |
+| Oracle over BM25, dense and weighted fusion | 0.817 | +0.050 [+0.042, +0.059] |
+
+- The strategies differ on 337 of 807 queries. Oracle noise floor: 0.005.
+- Best dense weight: 0.6 (0.769 when chosen and scored on the same queries).
+- A first router, trained to predict the winning method, scored 0.749 to 0.751, worse than fixed fusion.
+  Predicting each method's nDCG fixed that.
+- The TypeScript BM25 scores 0.695; Tantivy scored 0.696 on the same queries.
+
+## Reranker, 2026-12-30
+
+`BAAI/bge-reranker-base` over the top 20 of weighted fusion, on 300 SciFact train queries spread evenly.
+Measured with a separate script, not with `npm run eval`.
+
+| | nDCG@10 |
+|---|---|
+| Weighted fusion | 0.753 |
+| Then reranked | 0.735 |
+| Difference | -0.018 [-0.040, +0.006], better on 36 queries, worse on 62 |
+
+| Time per query, 20 papers | p50 | p95 |
+|---|---|---|
+| Apple GPU, 300 queries | 0.65 s | 0.73 s |
+| CPU, 10 queries (few, so only a rough value) | 2.06 s | 2.36 s |
+
+## Where the time goes, 2026-12-30
+
+One query at a time, on an Apple laptop, measured with separate scripts. Search stages use SciFact texts.
+
+| Stage | 300 documents, p50 | 5,183 documents, p50 |
+|---|---|---|
+| Embed the query (ML service, GPU) | 10 ms | 10 ms |
+| BM25 in memory | 0.03 ms | 0.6 ms |
+| Exact vector search in JavaScript | 0.1 ms | 2.2 ms |
+| Weighted fusion | 0.02 ms | 0.02 ms |
+| Build the BM25 index | 27 ms, once | 411 ms, once |
+
+Embedding a query on the CPU, without the HTTP call: 11 ms (20 queries). PostgreSQL is not measured yet: the
+database was empty.
+
+## Reranker alternatives, 2026-12-30
+
+Top 20 of weighted fusion, the same 300 SciFact train queries. "Blended" mixes the reranker with the fusion
+rank, with the weight chosen by cross-validation. Fusion alone scores 0.753.
+
+| Model | GPU p50 | CPU p50 | Reranked: change | Blended: change |
+|---|---|---|---|---|
+| `BAAI/bge-reranker-base` (current) | 650 ms | 2,060 ms | -0.018 [-0.040, +0.006] | +0.008 [-0.005, +0.021] |
+| `cross-encoder/ettin-reranker-68m-v1` | 471 ms | not measured | -0.001 [-0.022, +0.021] | +0.012 [-0.004, +0.028] |
+| `cross-encoder/ettin-reranker-32m-v1` | 170 ms | 755 ms | -0.012 [-0.033, +0.010] | +0.013 [+0.002, +0.025] |
+| `cross-encoder/ettin-reranker-17m-v1` | 73 ms | 233 ms | -0.025 [-0.046, -0.004] | +0.004 [-0.008, +0.016] |
+| `cross-encoder/ms-marco-MiniLM-L6-v2` | 109 ms | not measured | -0.035 [-0.057, -0.013] | -0.004 [-0.011, +0.003] |
+| `cross-encoder/ms-marco-TinyBERT-L2-v2` | 14 ms | not measured | -0.058 [-0.081, -0.034] | +0.001 [+0.000, +0.002] |
+
+- **Not confirmed:** the best one, Ettin 32m blended, was tested again on the other 507 train queries with the
+  weight fixed at 0.6. The gain fell to +0.005 [-0.005, +0.015].
+- Cutting the text to 256 tokens halved the time of MiniLM (52 ms) and made it worse (-0.057).
+- `mixedbread-ai/mxbai-rerank-xsmall-v1` was stopped because it was much slower than the others. No result.
+
+
+## Platform, 2026-12-30
+
+| Fact | Value | Source |
+|---|---|---|
+| Papers on arXiv | 3,324,727 | [arXiv](https://arxiv.org/stats/monthly_submissions), 2026-12-29 |
+| Database that accepts connections and never answers | `/health/ready`: 503 in 2.0 s. `/search/vector`: 500 in 3.6 s, of which 0.6 s is the first embedding. | Both real services, fake socket as the database |
+| Search text in the logs of that run | 0 lines | Same run |
+
+AWS uptime figures and the emulator comparison are in [plans/platform.md](plans/platform.md).
+
+Hung ML service, `/search/vector`, five requests in a row: 5.0, 5.0, 5.0, 0.03 and 0.02 s (all 503).
+Hung database, `/search/keyword`: 503 in 3.0 s. ML service started from a folder without internet: same
+vector as the downloaded model (difference 0.0), 0 contacts to huggingface.co instead of 4.
+
+### ML image (built from `ml/Dockerfile`, CPU, no network)
+
+| Fact | Value |
+|---|---|
+| Ready after | about 3 s |
+| Image size, memory in use | 2.23 GB, 833 MB |
+| One query, 100 in a row | first 25 ms, median 12.7 ms, slowest 45 ms |
+| 5,183 abstracts and 807 queries | 228 s |
+| Cosine similarity with the recorded vectors | at least 1.000000 (rounded) for all 5,990 |
+| SciFact train, nDCG@10 | Every method equal to the recorded score: BM25 0.695, dense 0.747, weighted fusion 0.767 |
+
+## Search on our own papers
+
+300 arXiv papers (cs.IR, cs.CL), local API and PostgreSQL, ML service on an Apple GPU, 200 requests one after
+another over 10 queries, 2026-12-30. Speed only: there are no relevance labels for these papers.
+
+| Route | p50 | p99 |
+|---|---|---|
+| `/search` | 23.8 ms | 132.8 ms |
+| `/search/vector` | 18.2 ms | 27.5 ms |
+| `/search/keyword` | 1.6 ms | 3.0 ms |
+
+## Author names in the ranking
+
+305 stored papers, one query of each kind per paper, 2026-12-30. Share of queries with a right paper in first
+place (MRR@10 in brackets). The queries are generated from the papers, so real users will do worse.
+
+| Query | Before | Names in BM25 | Names in BM25 and named papers first (used) |
+|---|---|---|---|
+| First author, full name | 1% (0.023) | 11% (0.360) | **100% (1.000)** |
+| First author, surname | 2% (0.080) | 17% (0.409) | **95% (0.964)** |
+| Surname and 2 title words | 64% (0.729) | 72% (0.805) | **72% (0.805)** |
+| 3 title words (must not get worse) | 88% (0.920) | 88% (0.920) | 88% (0.920) |
+
+The SciFact evaluation has no authors, so its results do not change.
+
+## Filters
+
+`/search`, 160 requests each: no filter p50 21.4 ms, category 22.2 ms, category and years 25.1 ms.
+
+Vector search with a filter that keeps 1% of 20,000 generated rows, 30 queries, pgvector 1.0.0: it found 0 of 10
+with `hnsw.iterative_scan` off, and 10 of 10 with `strict_order`. The 305 real papers are too few to show this.
+
+## A flood of requests to the ML service
+
+2026-12-30, on a laptop, with the service held to one CPU core and one thread, 8 s each. One user sends 5 searches per
+second with a time limit of 1 s, while others send as many requests as they can. One run of each.
+
+| Flood | User's searches embedded, before | With the queue | Breaker would open, before / after |
+|---|---|---|---|
+| None | 35 of 35, p50 42 ms | 35 of 35, p50 40 ms | 0 / 0 |
+| 20 connections, reranking | 0 of 35 | **35 of 35, p50 23 ms** | 11 / 0 |
+| 150 connections, searches | 0 of 35 | 4 of 35, the other 31 told "busy" | 11 / 0 |
+
+After "busy" the API answers with keyword results without waiting. The queue cannot tell the user from the flood when
+both send searches. That is what the limit per address is for.
+
+## Embedding models on a MacBook (M3 Pro, 36 GB), 2026-12-30
+
+300 SciFact train queries against 2,000 abstracts: every relevant one and random others. That is easier than the full
+set, so compare the rows with each other only. nDCG@10, 16-bit weights on the GPU except bge. BM25 alone: 0.754.
+
+| Model | Numbers per vector | Dense | Hybrid (weight 0.6) | Hybrid minus bge, 95% interval | Query, median | Abstracts per second | GPU memory |
+|---|---|---|---|---|---|---|---|
+| bge-small-en-v1.5 (current) | 384 | 0.810 | 0.821 | | 6 ms | 136 | 1.1 GB |
+| **harrier-oss-v1-0.6b** | 1,024 | **0.855** | **0.847** | +0.025 [+0.007, +0.045] | 31 ms | 6.9 | 3.5 GB |
+| Qwen3-Embedding-0.6B | 1,024 | 0.797 | 0.818 | -0.003 [-0.022, +0.016] | 31 ms | 6.9 | 3.5 GB |
+| Qwen3-Embedding-4B | 2,560 | 0.846 | 0.845 | +0.024 [+0.003, +0.046] | 128 ms | 1.2 | 9.4 GB |
+| Qwen3-Embedding-4B, cut | 384 | 0.795 | 0.833 | +0.011 [-0.010, +0.033] | 128 ms | 1.2 | 9.4 GB |
+
+The general web-search instruction was used for Harrier and Qwen3. Long texts were not tested.
+
+Our own 305 papers with Harrier: vectors made in about 5 s, `/search` p50 49 ms and p99 68 ms (bge-small: 16 and 29 ms).
+One long text, on the GPU: 1,000 tokens 0.4 s, 4,000 1.9 s, 8,000 4.7 s, 16,000 13.2 s. The model stops at 32,768.
+
+### The full SciFact train split with Harrier, 807 queries and 5,183 abstracts
+
+`npm run eval`, nDCG@10, about 24 min for the first run. In brackets: bge-small, from the comparison above.
+
+| BM25 | Dense | Weighted fusion, 0.6 | 0.7 | 0.8 | 0.9 |
+|---|---|---|---|---|---|
+| 0.695 (0.695) | 0.798 (0.747) | 0.789 (0.769) | 0.796 | 0.799 | 0.800 |
+
+Our 305 papers, one generated query of each kind per paper, right paper first:
+
+| Query | Weight 0.6 | 0.7 | 0.8 | 0.9 | Only dense |
+|---|---|---|---|---|---|
+| Surname and 2 title words | **91%** | 88% | 83% | 79% | 76% |
+| 3 title words | **96%** | 95% | 94% | 94% | 92% |
+
+SciFact queries are whole sentences, so they need keywords less than these. With bge-small and 0.6 the same two
+kinds gave 72% and 88%, measured before with an earlier script.
+
+## Chat answers from three local models (M3 Pro, 36 GB), 2026-12-30
+
+`npm run eval:chat`: 34 questions about our 305 papers, written by the agent from the abstracts. 22 have their answer in
+an abstract. Of the 12 others, 7 ask for a detail that the paper's abstract does not give, and 5 are about something else.
+
+| | qwen3.5:4b | gemma4:e2b | gemma3:4b |
+|---|---|---|---|
+| Search found the right paper | 22 of 22 | 22 of 22 | 22 of 22 |
+| Right paper cited, with every expected fact | **22 of 22** | 19 of 22 | 18 of 22 |
+| Said that the papers do not have the answer | **12 of 12** | 10 of 12 | 7 of 12 |
+| Answers with a number that is not in a cited paper | 0 | 0 | 4 |
+| First word, whole answer (mean) | 1.9 s, 3.4 s | 2.2 s, 2.8 s | 3.6 s, 4.8 s |
+
+**These scores are too kind.** They check names and numbers, not meaning. Reading the 22 Qwen answers showed at least 2
+that cite the right paper and misstate it: one says the note is newer when the paper says the lookup is, one says
+checking "falls further to 51%" from 27%. The questions also use words from the abstracts, so real ones are harder.
+Times vary: a first Qwen run, during a download, took 3.3 s and 4.9 s.
+
+## Licenses of the stored papers, 2026-12-31
+
+Source: `npm run licenses`, then a count in the database.
+
+| License | Papers | Full text |
+|---|---|---|
+| CC BY 4.0 | 148 | Yes |
+| CC BY-SA 4.0 | 3 | Yes |
+| arXiv's default license | 142 | No |
+| CC BY-NC-SA 4.0 | 7 | No |
+| CC BY-NC-ND 4.0 | 4 | No |
+| None listed | 1 | No |
+
+- 305 papers took 42 s: 300 recent ones from arXiv's list, 5 one by one.
+- Attention Is All You Need, BERT, DPR and RAG use arXiv's default license, so they keep only their abstract.
+- 12 of the 151 open papers, picked at random, all have a web version on arXiv with sections, figures and captions.
+
+## Full text of the open papers, 2026-12-31
+
+Source: `npm run fulltext`, then counts in the database.
+
+- 145 of the 151 open papers are stored: 4,059 sections and 3,065 captions, about 8 million characters of sections, 8 MB on disk. The other 6 have no web version on arXiv.
+- The reader lost 1,343 of 717,335 words (0.2%), compared with all the text of the same pages outside references, tables, formulas and figures.
+- Half of the sections are shorter than 1,381 characters, 9 of 10 shorter than 4,160. The longest has 67,498, so search must cut them.
+
+## The page, 2026-12-31
+
+Source: the built page in headless Chrome on the M3 Pro, with the API on the same machine.
+
+- All scripts together: 50 kB compressed. The one font file for Latin text: 36 kB.
+- axe-core found no violations on the 4 pages and the command list, light and dark. Not tried with a real screen reader.
+- A search took 55 to 145 ms, most of it for the embedding.

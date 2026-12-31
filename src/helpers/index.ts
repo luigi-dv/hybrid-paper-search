@@ -1,3 +1,13 @@
 export { collapseWhitespace } from "./collapseWhitespace";
 export { requireEnv } from "./requireEnv";
 export { toVectorLiteral } from "./toVectorLiteral";
+export { sortHits } from "./sortHits";
+export { currentRequestId, requestIdFrom, runWithRequestId } from "./requestContext";
+export { timed } from "./timed";
+export { CircuitBreaker, CircuitOpenError } from "./circuitBreaker";
+export { isDatabaseUnavailable } from "./isDatabaseUnavailable";
+export { isUnreachable } from "./isUnreachable";
+export { parseArxivId } from "./parseArxivId";
+export { nameWords } from "./nameWords";
+export { inTransaction } from "./inTransaction";
+export { serverTiming } from "./serverTiming";

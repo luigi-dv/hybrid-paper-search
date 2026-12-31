@@ -17,7 +17,7 @@ class EmbeddingModel(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        """Identifier of the model, e.g. 'BAAI/bge-small-en-v1.5'."""
+        """The model and its exact version, e.g. 'BAAI/bge-small-en-v1.5@5c38ec7c405e'."""
 
     @property
     @abstractmethod

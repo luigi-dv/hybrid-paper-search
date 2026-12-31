@@ -5,7 +5,10 @@ __author__ = "luigelo@ldvloper.com"
 
 from functools import lru_cache
 
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from src.module.infrastructure.embedding_models import EMBEDDING_MODELS
 
 
 class ServiceConfig(BaseSettings):
@@ -28,7 +31,23 @@ class ServiceConfig(BaseSettings):
     LOG_LEVEL: str = "INFO"
 
     # MODEL
-    EMBEDDING_MODEL_NAME: str = "BAAI/bge-small-en-v1.5"
+    # A name from embedding_models.py. After changing it: `npm run embed`.
+    EMBEDDING_MODEL: str = "harrier"
+    # Models that are already here, each in a folder with its name. Others are downloaded from Hugging Face.
+    EMBEDDING_MODELS_DIR: str = "/models"
+    RERANKER_MODEL_NAME: str = "BAAI/bge-reranker-base"
+
+    # QUEUE: how much runs at once, and how much may wait. See work_queue.py.
+    WORK_SLOTS: int = Field(default=2, ge=2)
+    MAX_WAITING_QUERIES: int = Field(default=16, ge=0)
+    MAX_WAITING_RERANKS: int = Field(default=2, ge=0)
+
+    @field_validator("EMBEDDING_MODEL")
+    @classmethod
+    def known_model(cls, value: str) -> str:
+        if value not in EMBEDDING_MODELS:
+            raise ValueError(f"must be one of: {', '.join(EMBEDDING_MODELS)}")
+        return value
 
 
 @lru_cache

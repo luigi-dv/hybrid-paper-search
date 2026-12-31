@@ -1,0 +1,188 @@
+/** The search routes with a fake database and a fake ML service. */
+import assert from "node:assert/strict";
+import { afterEach, mock, test } from "node:test";
+
+import Fastify from "fastify";
+import type pg from "pg";
+
+import {
+    ACTIVE_MODEL_SQL, CHUNKS_VERSION_SQL, FILTERED_CHUNKS_SQL, nearestFilteredSql, nearestSql, searchVectorSql,
+    SELECT_CHUNKS_SQL,
+} from "@/constants";
+import { nameWords } from "@/helpers";
+import { enginePlugin } from "@/plugins/engine";
+import { searchRoutes } from "@/routes/search";
+
+const meta = (authors: string[], category: string, year: number) =>
+    ({ authors, authorWords: nameWords(authors), categories: [category], publishedDate: `${year}-06-01` });
+const chunks = [
+    { chunkId: "10", arxivId: "a", title: "A", content: "dense retrieval with vectors", ...meta(["Kurt Gödel"], "cs.IR", 2024) },
+    { chunkId: "11", arxivId: "b", title: "B", content: "keyword retrieval", ...meta(["Maria Silva", "Wei Chen"], "cs.CL", 2025) },
+    { chunkId: "12", arxivId: "c", title: "C", content: "cooking pasta", ...meta(["Rose Miller"], "cs.CL", 2026) },
+];
+
+afterEach(() => mock.restoreAll());
+
+/** `ml` answers per path; a missing path means the ML service is down. */
+async function setup(ml: Record<string, object>) {
+    const db = {
+        version: "3:12", chunks, builds: 0, allowed: [] as string[],
+        active: "m@1", queries: [] as { sql: string; params: unknown[] }[],
+    };
+    const query = async (sql: string, params: unknown[] = []) => {
+        db.queries.push({ sql, params });
+        if (sql === FILTERED_CHUNKS_SQL) return { rows: db.allowed.map((chunkId) => ({ chunkId })) };
+        if (sql === CHUNKS_VERSION_SQL) return { rows: [{ version: db.version }] };
+        if (sql === ACTIVE_MODEL_SQL) return { rows: [{ ...model1, model: db.active }] };
+        if (sql === SELECT_CHUNKS_SQL) {
+            db.builds++;
+            return { rows: db.chunks };
+        }
+        // Vector search prefers c, and also finds a chunk the index does not know.
+        const rows = [["12", 0.9], ["99", 0.8], ["10", 0.5]].map(([chunkId, score]) => ({ chunkId, score }));
+        if (sql === NEAREST_FILTERED_SQL) return { rows: rows.filter((row) => db.allowed.includes(String(row.chunkId))) };
+        return { rows: sql === NEAREST_SQL ? rows : [] };
+    };
+    mock.method(globalThis, "fetch", async (url: string) => {
+        const body = ml[new URL(url).pathname];
+        if (body === undefined) throw new Error("connection refused");
+        return Response.json(body);
+    });
+    const app = Fastify();
+    app.decorate("db", { query, connect: async () => ({ query, release() {} }) } as unknown as pg.Pool);
+    await app.register(enginePlugin);
+    await app.register(searchRoutes, { prefix: "/search" });
+    const get = async (url: string) => {
+        const res = await app.inject(url);
+        return { status: res.statusCode, body: res.json(), timing: String(res.headers["server-timing"]) };
+    };
+    return { db, get };
+}
+
+const model1 = { model: "m@1", dimensions: 2 };
+const NEAREST_SQL = nearestSql(model1), NEAREST_FILTERED_SQL = nearestFilteredSql(model1);
+const ids = (body: { results: { arxivId: string }[] }) => body.results.map((r) => r.arxivId);
+const embedding = { "/embed": { model: "m@1", embeddings: [[1, 0]] } };
+
+test("hybrid merges both rankings and skips unknown chunks", async () => {
+    const { get } = await setup(embedding);
+    const { status, body, timing } = await get("/search?q=keyword%20retrieval");
+    assert.equal(status, 200);
+    assert.match(timing, /^index;dur=[\d.]+, bm25;dur=[\d.]+, embed;dur=[\d.]+, vector;dur=[\d.]+$/);
+    assert.equal(body.strategy, "hybrid");
+    assert.equal(body.reranked, false);
+    // c: 0.6 * 1 from vectors. b: 0.4 * 1 from BM25. a: last in both lists.
+    assert.deepEqual(ids(body), ["c", "b", "a"]);
+});
+
+test("without the ML service the answer is BM25 only", async () => {
+    const { get } = await setup({});
+    const { status, body } = await get("/search?q=keyword%20retrieval&rerank=true");
+    assert.equal(status, 200);
+    assert.deepEqual([body.strategy, body.reranked], ["bm25", false]);
+    assert.deepEqual(ids(body), ["b", "a"]);
+});
+
+test("rerank=true uses the new order", async () => {
+    const { get } = await setup({ ...embedding, "/rerank": { scores: [0.1, 0.2, 0.9] } });
+    const { body } = await get("/search?q=keyword%20retrieval&rerank=true&limit=2");
+    assert.equal(body.reranked, true);
+    assert.deepEqual(ids(body), ["a", "b"]);
+    assert.equal(body.results[0].score, 0.9);
+});
+
+test("a reranker with the wrong number of scores is ignored", async () => {
+    const { get } = await setup({ ...embedding, "/rerank": { scores: [0.1] } });
+    const { body } = await get("/search?q=keyword%20retrieval&rerank=true");
+    assert.equal(body.reranked, false);
+    assert.deepEqual(ids(body), ["c", "b", "a"]);
+});
+
+test("the index is built once, and again when papers change", async () => {
+    const { db, get } = await setup({});
+    await Promise.all([get("/search?q=pasta"), get("/search?q=pasta")]);
+    assert.equal(db.builds, 1);
+    db.chunks = [...chunks, { chunkId: "13", arxivId: "d", title: "D", content: "pasta sauce", ...meta(["Ana Sol"], "cs.CL", 2026) }];
+    db.version = "4:13";
+    assert.deepEqual(ids((await get("/search?q=sauce")).body), ["d"]);
+    assert.equal(db.builds, 2);
+});
+
+test("invalid parameters get a 400", async () => {
+    const { get } = await setup(embedding);
+    for (const url of ["/search", "/search?q=", "/search?q=a&limit=51", "/search?q=a&rerank=maybe"]) {
+        assert.equal((await get(url)).status, 400, url);
+    }
+});
+
+test("/search/vector answers 503 when the ML service is down", async () => {
+    const { get } = await setup({});
+    assert.equal((await get("/search/vector?q=a")).status, 503);
+});
+
+test("a paper that is named by id, link or author comes first", async () => {
+    const { get } = await setup(embedding); // vectors prefer c
+    for (const q of ["Kurt Godel", "GÖDEL", "godel kurt"]) {
+        assert.equal(ids((await get(`/search?q=${encodeURIComponent(q)}`)).body)[0], "a", q);
+    }
+    const { body } = await get("/search?q=Wei%20Chen");
+    assert.equal(ids(body)[0], "b");
+    assert.deepEqual(body.results[0].authors, ["Maria Silva", "Wei Chen"]);
+    const scores = body.results.map((r: { score: number }) => r.score);
+    assert.deepEqual(scores, [...scores].sort((x, y) => y - x));
+});
+
+test("an arXiv id or link finds exactly that paper first", async () => {
+    const { db, get } = await setup(embedding);
+    db.chunks = [...chunks, { ...chunks[1]!, chunkId: "14", arxivId: "1706.03762" }];
+    for (const q of ["1706.03762", "https://arxiv.org/abs/1706.03762v7"]) {
+        assert.equal(ids((await get(`/search?q=${encodeURIComponent(q)}`)).body)[0], "1706.03762", q);
+    }
+});
+
+test("words of two different authors, or a name that is also a normal word, are not a name", async () => {
+    const { db, get } = await setup(embedding);
+    const first = async (q: string) => ids((await get(`/search?q=${encodeURIComponent(q)}`)).body)[0];
+    assert.equal(await first("Maria Chen"), "c"); // no such author, so the normal order
+    db.chunks = [...chunks, { ...chunks[2]!, chunkId: "15", arxivId: "e", ...meta(["Rose Keyword"], "cs.CL", 2026) }];
+    db.version = "4:15";
+    assert.notEqual(await first("keyword"), "e"); // b uses it as a normal word
+    assert.equal(await first("Rose Keyword"), "e");
+});
+
+test("filters limit both halves of the search, also for a named author", async () => {
+    const { db, get } = await setup(embedding);
+    db.allowed = ["10", "11"];
+    const { body } = await get("/search?q=retrieval&category=cs.IR&author=G%C3%B6del&yearFrom=2020&yearTo=2025");
+    assert.deepEqual(ids(body).sort(), ["a", "b"]);
+    const params = ["cs.IR", ["godel"], "2020-01-01", "2025-12-31"];
+    assert.deepEqual(db.queries.find((x) => x.sql === FILTERED_CHUNKS_SQL)?.params, params);
+    assert.deepEqual(db.queries.find((x) => x.sql === NEAREST_FILTERED_SQL)?.params.slice(0, 4), params);
+
+    db.allowed = ["12"];
+    assert.deepEqual(ids((await get("/search?q=Kurt%20Godel&category=cs.CL")).body), ["c"]);
+    db.allowed = [];
+    assert.deepEqual((await get("/search?q=retrieval&category=math.GT")).body.results, []);
+});
+
+test("filters that make no sense are refused", async () => {
+    const { get } = await setup(embedding);
+    for (const bad of ["category=cs.IR;drop", "author=...", "yearFrom=abc", "yearTo=99999"]) {
+        assert.equal((await get(`/search?q=x&${bad}`)).status, 400, bad);
+    }
+});
+
+test("vectors of another model version are never compared", async () => {
+    const { db, get } = await setup(embedding);
+    const compared = () => db.queries.some(({ sql }) => sql.includes("<=>"));
+    db.active = "m@2";
+    const { status, body } = await get("/search?q=keyword%20retrieval");
+    assert.deepEqual([status, body.strategy, ids(body)], [200, "bm25", ["b", "a"]]);
+    assert.equal((await get("/search/vector?q=x")).status, 503);
+    assert.equal(compared(), false);
+
+    db.active = "m@1"; // fits again, without a restart
+    assert.equal((await get("/search?q=keyword%20retrieval")).body.strategy, "hybrid");
+    assert.equal((await get("/search/vector?q=x")).status, 200);
+    assert.ok(db.queries.some(({ sql }) => sql === searchVectorSql(model1)));
+});
