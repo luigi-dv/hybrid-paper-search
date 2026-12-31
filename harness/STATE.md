@@ -17,7 +17,7 @@ Updated: 2026-12-31
 
 - Search in the full text of 145 open papers, checked with `npm run eval:fulltext`. Results show the section that matched.
 - A page in `web/`: search, ask, add a paper and status, with keys for everything and the real time of each stage
-- Chat with sources: `POST /chat`, answers checked with `npm run eval:chat`
+- Chat with sources: `POST /chat`, from abstracts and sections, each number cites one exact text, answers checked with `npm run eval:chat`
 
 - AWS Emulator in `infra/emulator`, with checks in `infra/emulator/check`
 
@@ -37,10 +37,10 @@ Regions are in the European Union. Interesting conversations are kept privately,
 [plans/conversations.md](plans/conversations.md).
 
 ## Next
-- Full text of the open papers (slice 9b): search finds and shows the sections. Next: chat that cites them.
+- Full text of the open papers (slice 9b) is built. **Author:** review it, then merge `full-text-search` into `main`.
 - After that is in `main`: tags and answers that show their evidence, on their own branches, [plans/ui.md](plans/ui.md)
 0. Slice 7 of the platform plan: metrics, traces and dashboard. The scale test (slice 6) is postponed.
-1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D97
+1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D99
 2. Check the meaning of chat answers, not only their numbers. Search quality on our own papers is not measured either.
 3. **Author:** keep, replace or remove the reranker. None of six gave a confirmed gain (see `FACTS.md`).
 4. Final evaluation on SciFact test, once, after the review

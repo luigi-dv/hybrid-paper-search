@@ -279,6 +279,24 @@ Source: `npm run eval:fulltext`, on our 305 papers. 145 of them have full text: 
 - Through the API on the held-out 27: first for 25, median 60 ms for the whole request. With reranking first for 26, 0.7 s each.
 - All 114 links to a section in those results point to a place that exists on the page.
 
+## Chat answers from the full text, 2026-12-31
+
+Source: `npm run eval:chat` with `qwen3.5:4b`, 58 questions. New: 24 about facts that are only in a section or a caption,
+written by the agent from the passages. 2 older questions "without an answer" have one in the full text, so they were replaced.
+
+| | 5 abstracts (before) | Nearest text of each of 5 papers | Those and all 5 abstracts | 4 passages and 3 abstracts (now) |
+|---|---|---|---|---|
+| Fact in an abstract: right paper and every fact | 22 of 22 | 19 | 21 | **22** |
+| Fact only in the full text: right paper and every fact | 1 of 24 | 17 | 15 | **23** |
+| Said that the papers do not have the answer | 12 of 12 | 11 | 12 | **12** |
+
+- The last way was chosen on these same questions, so expect a little less on new ones.
+- In all 23, the cited text itself contains the facts.
+- 4 answers had a number that is not in the cited text. Read by the agent: 3 are right conversions (0.33 as 33%), and 1 is in
+  the abstract of the same paper, so the number is right and the citation wrong. None was invented.
+- Still misstated: one answer says that samples are rejected after they pass the checks, but failing them is the reason.
+- Reading takes 18% longer than 5 abstracts (median of 10 questions, 2,154 instead of 1,761 tokens).
+
 ## The page, 2026-12-31
 
 Source: the built page in headless Chrome on the M3 Pro, with the API on the same machine.
