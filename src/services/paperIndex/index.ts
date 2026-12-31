@@ -2,6 +2,7 @@ import type pg from "pg";
 
 import { CHUNKS_VERSION_SQL, SELECT_CHUNKS_SQL } from "@/constants";
 import { Bm25Index, tokenize } from "@/search/bm25";
+import { type Author, authorsOf, categoriesOf, type Category } from "@/search/suggest";
 import type { IndexedChunk } from "@/types";
 
 export interface PaperIndex {
@@ -12,6 +13,9 @@ export interface PaperIndex {
     bm25: Bm25Index;
     /** Every stemmed word of the titles and abstracts, without the names. */
     contentTerms: Set<string>;
+    /** Every author and category, the one with the most papers first. */
+    authors: Author[];
+    categories: Category[];
 }
 
 /**
@@ -45,5 +49,7 @@ async function build(db: pg.Pool): Promise<PaperIndex> {
         position: new Map(chunks.map((chunk, i) => [chunk.chunkId, i])),
         bm25: new Bm25Index(chunks.map((chunk) => `${chunk.content} ${chunk.authors.join(" ")}`)),
         contentTerms: new Set(chunks.flatMap((chunk) => tokenize(chunk.content))),
+        authors: authorsOf(chunks),
+        categories: categoriesOf(chunks),
     };
 }

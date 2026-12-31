@@ -20,6 +20,7 @@ export interface View {
 
 const ROUTES: Record<string, string> = {
     "/search": "Search", "/search/keyword": "Search, words only", "/search/vector": "Search, meaning only",
+    "/suggest/authors": "Suggest authors", "/suggest/categories": "Suggest topics",
     "/chat": "Ask", "/papers": "Add a paper", "/papers/status": "Status of an added paper",
 };
 const STAGES: Record<string, string> = {
@@ -100,7 +101,7 @@ export function describe(history: Reading[], workersSeen: Record<string, number>
     const works = (id: string) => parts.some((one) => one.id === id && (one.state === "working" || one.state === "ready"));
     const used = [
         // Every search and question asks the database first whether there are new papers.
-        stageRan("index", "filter", "vector", "passages") || ranLately("/search/keyword", "/search/vector", "/papers", "/papers/status") ? "api-database" : "",
+        stageRan("index", "filter", "vector", "passages") || ranLately("/search/keyword", "/search/vector", "/papers", "/papers/status", "/suggest/authors", "/suggest/categories") ? "api-database" : "",
         stageRan("embed", "rerank") || ranLately("/search/vector") ? "api-ml" : "",
         asking ? "api-chat" : "",
         ranLately("/papers") ? "api-queue" : "",

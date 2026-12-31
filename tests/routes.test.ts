@@ -13,6 +13,7 @@ import { findTexts } from "@/chat/find";
 import { nameWords } from "@/helpers";
 import { enginePlugin } from "@/plugins/engine";
 import { searchRoutes } from "@/routes/search";
+import { suggestRoutes } from "@/routes/suggest";
 
 const meta = (authors: string[], category: string, year: number) =>
     ({ authors, authorWords: nameWords(authors), categories: [category], publishedDate: `${year}-06-01` });
@@ -57,6 +58,7 @@ async function setup(ml: Record<string, object>) {
     app.decorate("db", { query, connect: async () => ({ query, release() {} }) } as unknown as pg.Pool);
     await app.register(enginePlugin);
     await app.register(searchRoutes, { prefix: "/search" });
+    await app.register(suggestRoutes, { prefix: "/suggest" });
     const get = async (url: string) => {
         const res = await app.inject(url);
         return { status: res.statusCode, body: res.json(), timing: String(res.headers["server-timing"]) };
@@ -169,6 +171,38 @@ test("filters limit both halves of the search, also for a named author", async (
     assert.deepEqual(ids((await get("/search?q=Kurt%20Godel&category=cs.CL")).body), ["c"]);
     db.allowed = [];
     assert.deepEqual((await get("/search?q=retrieval&category=math.GT")).body.results, []);
+});
+
+test("authors are suggested from the beginnings of their names", async () => {
+    const { db, get } = await setup({}); // needs no ML service
+    db.chunks = [
+        ...chunks,
+        { ...chunks[0]!, chunkId: "17", ...meta(["Li Moe", "Wei Chen", "Wei Chen"], "cs.IR", 2026) },
+        { ...chunks[0]!, chunkId: "18", ...meta(["Liam Moe", "Kurt Godel"], "cs.IR", 2026) },
+        { ...chunks[0]!, chunkId: "19", ...meta(["Liam Moe"], "cs.IR", 2026) },
+    ];
+    const suggest = async (q: string) => (await get(`/suggest/authors?q=${encodeURIComponent(q)}`)).body.suggestions;
+    assert.deepEqual(await suggest("che w"), [{ name: "Wei Chen", papers: 2 }]);
+    assert.deepEqual(await suggest("göd"), [{ name: "Kurt Gödel", papers: 2 }]);
+    assert.deepEqual(await suggest("hen"), []);
+    assert.deepEqual(await suggest("..."), []);
+    // A whole word first, although Liam has more papers.
+    assert.deepEqual((await suggest("li")).map((one: { name: string }) => one.name), ["Li Moe", "Liam Moe"]);
+    // Nothing typed yet: the authors with the most papers.
+    assert.equal((await suggest(""))[0].papers, 2);
+    assert.equal((await get("/suggest/authors?q=e&limit=99")).status, 400);
+});
+
+test("topics are suggested by code or name", async () => {
+    const { db, get } = await setup({});
+    const suggest = async (q: string) => (await get(`/suggest/categories?q=${encodeURIComponent(q)}`)).body.suggestions;
+    assert.deepEqual(await suggest("retr"), [{ id: "cs.IR", name: "Information Retrieval", papers: 1 }]);
+    assert.deepEqual(await suggest("CS.c"), [{ id: "cs.CL", name: "Computation and Language", papers: 2 }]);
+    assert.deepEqual((await suggest("")).map((one: { id: string }) => one.id), ["cs.CL", "cs.IR"]);
+    assert.deepEqual(await suggest("robotics"), []); // a real topic, but we have no paper about it
+    db.version = "4:20";
+    db.chunks = [...chunks, { ...chunks[0]!, chunkId: "20", ...meta(["Ana Sol"], "cond-mat.soft", 2026) }];
+    assert.deepEqual((await suggest("co")).map((one: { id: string }) => one.id), ["cond-mat.soft", "cs.CL"]); // code, then name
 });
 
 test("filters that make no sense are refused", async () => {

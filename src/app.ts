@@ -12,6 +12,7 @@ import { healthRoutes } from "@/routes/health";
 import { papersRoutes } from "@/routes/papers";
 import { partsRoutes } from "@/routes/parts";
 import { searchRoutes } from "@/routes/search";
+import { suggestRoutes } from "@/routes/suggest";
 import { logger, RequestLog } from "@/services/logger";
 
 const lookupsQueue = () =>
@@ -44,6 +45,7 @@ export async function buildServer(log = logger, lookups = lookupsQueue(), proxyH
     await app.register(healthRoutes, { prefix: "/health" });
     await app.register(partsRoutes(lookups !== undefined), { prefix: "/health" });
     await app.register(searchRoutes, { prefix: "/search" });
+    await app.register(suggestRoutes, { prefix: "/suggest" });
     await app.register(chatRoutes(), { prefix: "/chat" });
     await app.register(papersRoutes(lookups), { prefix: "/papers" });
 
