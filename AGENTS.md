@@ -55,6 +55,7 @@ considered and the trade-off, in the author's words.
 - API (dev): `npm run dev`
 - Chat model: `ollama serve`, once `ollama pull qwen3.5:4b`
 - Chat page (dev): `npm --prefix web run dev`
+- Monitor of all parts: `npm run monitor`, then http://localhost:3100
 - Load data: `npm run load`
 - Licenses of new papers, their full text, then its vectors: `npm run licenses`, `npm run fulltext`, `npm run embed` (all write to the database)
 - After changing `EMBEDDING_MODEL`: `npm run embed`
