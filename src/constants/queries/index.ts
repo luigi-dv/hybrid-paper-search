@@ -116,6 +116,8 @@ export const createVectorIndexSql = (stored: { model: string; dimensions: number
         USING hnsw ((${embedding}) vector_cosine_ops) WHERE model = ${model};`;
 };
 
+export const COUNT_DOCUMENTS_SQL = `SELECT count(*)::int AS papers FROM documents;`;
+
 // `version` changes when chunks are added or removed.
 export const CHUNKS_VERSION_SQL = `
     SELECT count(*) || ':' || coalesce(max(id), 0) AS version

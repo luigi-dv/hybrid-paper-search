@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 
-import { ACTIVE_MODEL_SQL, CHUNKS_VERSION_SQL, ML_BREAKER_FAILURES, SELECT_CHUNKS_SQL } from "@/constants";
+import { ACTIVE_MODEL_SQL, CHUNKS_VERSION_SQL, COUNT_DOCUMENTS_SQL, ML_BREAKER_FAILURES, SELECT_CHUNKS_SQL } from "@/constants";
 import { CircuitBreaker, CircuitOpenError, isDatabaseUnavailable } from "@/helpers";
 
 process.env.POSTGRES_PASSWORD ??= "unused";
@@ -83,6 +83,7 @@ async function setup({ dbError, vectorError, ml = 200 }: { dbError?: Error; vect
             broken = true;
             throw vectorError;
         }
+        if (sql === COUNT_DOCUMENTS_SQL) return { rows: [{ papers: 1 }] };
         if (sql === ACTIVE_MODEL_SQL) return { rows: [{ model: "m@1", dimensions: 2 }] };
         if (sql === CHUNKS_VERSION_SQL) return { rows: [{ version: "1:1" }] };
         if (sql === SELECT_CHUNKS_SQL) return { rows: [{ chunkId: "1", arxivId: "a", title: "A", content: "topic", authors: ["N"], authorWords: ["n"], categories: [], publishedDate: "2026-01-01" }] };
@@ -108,6 +109,20 @@ test("a database outage is a 503 without internal details, which are in the log"
         assert.doesNotMatch(res.body, /10\.0\.0\.5|ECONN/);
     }
     assert.match(lines.join(""), /10\.0\.0\.5/);
+});
+
+test("each part says whether it works, also when another one is down", async () => {
+    const parts = async (options: Parameters<typeof setup>[0]) => {
+        const { app } = await setup(options);
+        const res = await app.inject("/health/parts");
+        assert.equal(res.statusCode, 200);
+        assert.doesNotMatch(res.body, /10\.0\.0\.5|localhost/);
+        const { papers, database, embedding, chat, adding } = res.json();
+        return [papers, database.works, embedding.works, chat.works, adding.works];
+    };
+    assert.deepEqual(await parts({ ml: 200 }), [1, true, true, true, false]);
+    assert.deepEqual(await parts({ ml: "down" }), [1, true, false, false, false]);
+    assert.deepEqual(await parts({ dbError: fail("connect ECONNREFUSED 10.0.0.5:5432", "ECONNREFUSED") }), [null, false, false, true, false]);
 });
 
 test("a bug is a 500 without internal details, and a bad request still explains itself", async () => {

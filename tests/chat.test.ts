@@ -16,6 +16,7 @@ const found = { results: [paper("a"), paper("b")], abstracts: ["Text of a.", "Te
 /** Writes these pieces. An error in the list is thrown at that point. */
 const says = (...pieces: (string | Error)[]): ChatModel => ({
     name: "fake",
+    check: async () => {},
     async *write() {
         for (const piece of pieces) {
             if (piece instanceof Error) throw piece;
@@ -57,7 +58,7 @@ test("an answer without a real source is marked", async () => {
 
 test("without the model the sources are still there, and it is not called again and again", async () => {
     let calls = 0;
-    const down: ChatModel = { name: "down", async *write() { calls++; throw new Error("refused"); } };
+    const down: ChatModel = { name: "down", check: async () => {}, async *write() { calls++; throw new Error("refused"); } };
     const breaker = new CircuitBreaker({ failures: 2, cooldownMs: 1000 });
     for (let i = 0; i < 4; i++) {
         const { events, done, failures } = await run(down, { breaker });

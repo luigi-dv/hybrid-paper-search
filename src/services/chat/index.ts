@@ -9,12 +9,24 @@ export interface Message {
 export interface ChatModel {
     name: string;
     write: (messages: Message[], signal: AbortSignal) => AsyncIterable<string>;
+    /** Throws when the model cannot be used. Does not load it. */
+    check: (signal: AbortSignal) => Promise<void>;
 }
 
 /** A model that runs in Ollama. */
 export function createOllamaModel(name = CHAT_MODEL, url = CHAT_URL): ChatModel {
     return {
         name,
+        async check(signal) {
+            const res = await fetch(`${url}/api/show`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ model: name }),
+                signal,
+            });
+            await res.body?.cancel();
+            if (!res.ok) throw new Error(`Chat model answered ${res.status}`);
+        },
         async *write(messages, signal) {
             const late = new AbortController();
             const wait = (ms: number) => setTimeout(() => late.abort(new Error(`${name} was silent for ${ms} ms`)), ms);
