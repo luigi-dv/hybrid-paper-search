@@ -1,12 +1,14 @@
 <script lang="ts">
     import { building } from "$app/env";
-    import { afterNavigate } from "$app/navigation";
+    import { afterNavigate, goto } from "$app/navigation";
     import { navigating, page } from "$app/state";
 
     import { FILTERS } from "#lib/api.ts";
     import PaperItem from "#lib/PaperItem.svelte";
+    import SearchField from "#lib/SearchField.svelte";
     import Stages from "#lib/Stages.svelte";
     import { duration, searchStages } from "#lib/stages.ts";
+    import { type Kind, tagsOf, withTag } from "#lib/tags.ts";
 
     import type { PageProps } from "./$types";
 
@@ -18,7 +20,7 @@
     const params = $derived(building ? new URLSearchParams() : page.url.searchParams);
     const value = (name: string) => params.get(name) ?? "";
     const q = $derived(value("q"));
-    const filters = $derived(FILTERS.filter((name) => value(name)));
+    const tags = $derived(tagsOf(params));
     const found = $derived(data.found);
     const searching = $derived(navigating.to?.url.pathname === "/" && navigating.to.url.search !== "");
 
@@ -26,7 +28,7 @@
         if (searching) return "Searching";
         if (!found) return "";
         const count = found.papers.length;
-        return `${count === 0 ? "No papers" : count === 1 ? "1 paper" : `${count} papers`} in ${duration(found.ms)}`;
+        return `${count === 0 ? "No papers" : count === 1 ? "1 paper" : `${count} papers`} in ${duration(found.ms)}${count > 1 && found.strategy === "newest" ? ", newest first" : ""}`;
     });
     const all = $derived.by(() => {
         const more = new URLSearchParams(String(params));
@@ -34,7 +36,14 @@
         return `/?${more}`;
     });
 
-    let field: HTMLInputElement;
+    function setTag(text: string, kind: Kind, set?: Record<string, string>) {
+        const next = withTag(params, kind, set);
+        if (text) next.set("q", text);
+        else next.delete("q");
+        return goto(`/?${next}`, { reset: false });
+    }
+
+    let field: SearchField;
     afterNavigate(({ to }) => {
         // Ready to type, but without opening the keyboard of a phone.
         if (!to?.url.search && matchMedia("(pointer: fine)").matches) field.focus();
@@ -42,7 +51,7 @@
 </script>
 
 <svelte:head>
-    <title>{q ? `${q} - Paper search` : "Paper search"}</title>
+    <title>{[[q, ...tags.map(({ label }) => label)].filter(Boolean).join(", "), "Paper search"].filter(Boolean).join(" - ")}</title>
     <meta name="description" content="Search arXiv papers by words and by meaning." />
 </svelte:head>
 
@@ -52,27 +61,12 @@
     data-sveltekit-reset="false"
     onformdata={({ formData }) => { for (const [name, text] of [...formData]) if (text === "") formData.delete(name); }}
 >
-    <div class="field">
-        <input
-            id="q" name="q" type="search" required maxlength="500" autocomplete="off" enterkeyhint="search"
-            data-field bind:this={field} value={q}
-        />
-        <button>Search</button>
-    </div>
-    <details open={filters.length > 0}>
-        <summary>Filters{filters.length > 0 ? ` (${filters.length})` : ""}</summary>
-        <div class="filters">
-            <label>Author <input name="author" maxlength="100" value={value("author")} /></label>
-            <label>
-                Category
-                <input name="category" maxlength="30" placeholder="cs.IR" pattern="[A-Za-z\-]+(\.[A-Za-z\-]+)?"
-                    title="An arXiv category, such as cs.IR" value={value("category")} />
-            </label>
-            <label>From year <input name="yearFrom" type="number" min="1900" max="2100" value={value("yearFrom")} /></label>
-            <label>To year <input name="yearTo" type="number" min="1900" max="2100" value={value("yearTo")} /></label>
-            <label class="check"><input name="rerank" type="checkbox" value="true" checked={value("rerank") === "true"} /> Rerank (slower)</label>
-        </div>
-    </details>
+    <SearchField bind:this={field} {q} {tags} onchange={setTag} />
+    <!-- The tags stay when new words are searched. -->
+    {#each FILTERS.filter((name) => name !== "rerank" && value(name)) as name (name)}
+        <input type="hidden" {name} value={value(name)} />
+    {/each}
+    <label class="check"><input name="rerank" type="checkbox" value="true" checked={value("rerank") === "true"} /> Rerank (slower)</label>
 </form>
 
 <div class="result" aria-busy={searching}>
@@ -80,15 +74,20 @@
     {#if data.problem}
         <p class="problem" role="alert">{data.problem}</p>
     {:else if found}
-        <Stages stages={searchStages(found.stages, found.ms)} />
+        {#if found.strategy !== "newest"}
+            <Stages stages={searchStages(found.stages, found.ms)} />
+        {/if}
+        {#if value("authorName") && found.papers.length > 0}
+            <p class="note">Papers by anyone called {value("authorName")}. arXiv gives names only, so two people can share one.</p>
+        {/if}
         {#if found.strategy === "bm25" && found.papers.length > 0}
             <p class="note">Found by words only. The embedding model did not answer, so papers that use other words can be missing.</p>
         {/if}
-        {#if value("rerank") === "true" && !found.reranked && found.papers.length > 0}
+        {#if value("rerank") === "true" && !found.reranked && found.strategy !== "newest" && found.papers.length > 0}
             <p class="note">Not reranked. The reranking model did not answer in time.</p>
         {/if}
         {#if found.papers.length === 0}
-            <p class="note">Try other words{filters.length > 0 ? " or fewer filters" : ""}, or <a href="/add">add the paper you miss</a>.</p>
+            <p class="note">{q ? "Try other words" : "Try another tag"}{q && tags.length > 0 ? " or fewer tags" : ""}, or <a href="/add">add the paper you miss</a>.</p>
         {/if}
         <ol>
             {#each found.papers as paper (paper.arxivId)}
@@ -108,40 +107,11 @@
 </div>
 
 <style>
-    details {
-        margin-top: 0.75rem;
-    }
-    summary {
-        width: fit-content;
-        color: var(--soft);
-        cursor: pointer;
-    }
-    .filters {
-        display: grid;
-        grid-template-columns: 2fr 1.2fr 1fr 1fr;
-        gap: 0.75rem;
-        margin-top: 0.75rem;
-    }
-    .filters label {
-        font-size: 0.9375rem;
-    }
-    .filters input:not([type="checkbox"]) {
-        display: block;
-        width: 100%;
-        margin-top: 0.2rem;
-        padding: 0.45rem 0.6rem;
-        font: inherit;
-        color: inherit;
-        background: none;
-        border: 1px solid var(--soft);
-        border-radius: 6px;
-    }
-    .filters ::placeholder {
-        color: var(--soft);
-    }
     .check {
-        grid-column: 1 / -1;
+        display: block;
         width: fit-content;
+        margin-top: 0.5rem;
+        color: var(--soft);
     }
     .check input {
         width: 1.1rem;
@@ -168,10 +138,5 @@
     }
     .examples {
         margin-top: 0;
-    }
-    @media (max-width: 34rem) {
-        .filters {
-            grid-template-columns: 1fr 1fr;
-        }
     }
 </style>

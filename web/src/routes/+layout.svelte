@@ -11,6 +11,7 @@
     import favicon from "#lib/assets/favicon.svg";
     import { type Command, createKeyReader } from "#lib/commands.ts";
     import Commands from "#lib/Commands.svelte";
+    import { type Kind, KINDS } from "#lib/tags.ts";
     import { Conversation, type SavedTurn, setConversation, Turn } from "#lib/conversation.svelte.ts";
 
     import type { LayoutProps } from "./$types";
@@ -64,6 +65,12 @@
         if (document.activeElement === document.body) move(1);
     }
 
+    /** The buttons under the search field do the work. */
+    async function addTag(kind: Kind) {
+        if (page.url.pathname !== "/") await goto("/");
+        document.querySelector<HTMLElement>(`[data-tag=${kind}]`)?.click();
+    }
+
     async function askNow(question: string) {
         if (conversation.writing) conversation.draft = question;
         else conversation.ask(question);
@@ -79,6 +86,7 @@
         { name: "Go to the text field", keys: "/", run: () => field()?.focus() },
         { name: "Next paper", keys: "j", run: () => move(1) },
         { name: "Previous paper", keys: "k", run: () => move(-1) },
+        ...KINDS.map((kind) => ({ name: `Narrow down by ${kind}`, keys: `f ${kind[0]}`, run: () => addTag(kind) })),
         ...(query?.get("q")
             ? [
                 { name: "Ask this as a question", keys: "a", run: () => askNow(query.get("q")!) },
