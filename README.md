@@ -87,6 +87,7 @@ docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/003
 docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/004_embedding_model.sql
 docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/005_chunk_vectors.sql
 docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/006_license.sql
+docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/007_full_text.sql
 ```
 
 Set the password before the first start. PostgreSQL only reads it when the data
