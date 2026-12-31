@@ -25,7 +25,7 @@ export function createLogger(destination?: DestinationStream): FastifyBaseLogger
     return destination ? pino(options, destination) : pino(options);
 }
 
-/** One line per request instead of Fastify's two, and none for a health check that passed. */
+/** One line per request instead of Fastify's two, and none for a health check or the monitor when all is well. */
 export class RequestLog extends LogController {
     constructor() {
         super({ requestIdLogLabel: "requestId" });
@@ -35,7 +35,7 @@ export class RequestLog extends LogController {
 
     override requestCompleted(err: Error | null | undefined, request: FastifyRequest, reply: FastifyReply): void {
         const path = pathOf(request.url);
-        if (!err && reply.statusCode < 500 && path.startsWith("/health")) return;
+        if (!err && reply.statusCode < 500 && (path.startsWith("/health") || path === "/activity")) return;
 
         const line = {
             method: request.method,
