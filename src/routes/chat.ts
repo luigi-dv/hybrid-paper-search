@@ -4,7 +4,7 @@ import rateLimit from "@fastify/rate-limit";
 import type { FastifyPluginAsync } from "fastify";
 
 import { answer, type ChatEvent } from "@/chat/answer";
-import { findPapers } from "@/chat/find";
+import { findTexts } from "@/chat/find";
 import { CHATS_PER_MINUTE, MAX_QUERY_LENGTH, ML_BREAKER_COOLDOWN_MS, ML_BREAKER_FAILURES } from "@/constants";
 import { CircuitBreaker, serverTiming } from "@/helpers";
 import { type ChatModel, createOllamaModel } from "@/services/chat";
@@ -34,7 +34,7 @@ export const chatRoutes = (model: ChatModel = createOllamaModel()): FastifyPlugi
             const start = performance.now();
             const ms = () => Math.round(performance.now() - start);
             // Before the stream starts, so that a database outage is still a normal 503.
-            const found = await findPapers(app.db, app.engine, question, (err, message) => request.log.error(err, message));
+            const found = await findTexts(app.db, app.engine, question, (err, message) => request.log.error(err, message));
             const searchMs = ms();
 
             // When the user closes the page, the model stops too.
@@ -54,7 +54,7 @@ export const chatRoutes = (model: ChatModel = createOllamaModel()): FastifyPlugi
                     }
                 } finally {
                     // Never the question or the answer: they are private.
-                    request.log.info({ status, model: model.name, sources: found.results.length, searchMs, firstWordMs, ms: ms() }, "chat completed");
+                    request.log.info({ status, model: model.name, sources: found.texts.length, searchMs, firstWordMs, ms: ms() }, "chat completed");
                 }
             };
             return reply

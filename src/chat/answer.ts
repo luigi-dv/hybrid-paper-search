@@ -1,6 +1,7 @@
 import type { CircuitBreaker } from "@/helpers";
-import type { HybridResponse, HybridResult } from "@/search/hybrid";
+import type { HybridResponse } from "@/search/hybrid";
 import type { ChatModel } from "@/services/chat";
+import type { IndexedChunk, Passage } from "@/types";
 
 import { chatMessages, NO_ANSWER } from "./prompt";
 
@@ -13,7 +14,14 @@ import { chatMessages, NO_ANSWER } from "./prompt";
  */
 export type ChatStatus = "answered" | "unsourced" | "no_answer" | "search_only" | "interrupted";
 
-export type Source = Omit<HybridResult, "score"> & { number: number; url: string };
+/** One text that the model may use: a passage of the full text or, without `passage`, the abstract. */
+export type FoundText = Pick<IndexedChunk, "arxivId" | "title" | "authors" | "publishedDate" | "categories"> & {
+    passage?: Passage;
+    text: string;
+};
+
+/** A text as the page shows it. `number` is what the answer cites, and `url` the exact place. */
+export type Source = Omit<FoundText, "text"> & { number: number; url: string };
 
 export type ChatEvent =
     | { type: "sources"; sources: Source[]; strategy: HybridResponse["strategy"] }
@@ -21,9 +29,8 @@ export type ChatEvent =
     | { type: "done"; status: ChatStatus; cited: number[] };
 
 export interface Found {
-    results: HybridResult[];
-    /** The abstract of each result, in the same order. */
-    abstracts: string[];
+    /** Texts of the same paper are together. */
+    texts: FoundText[];
     /** "bm25" when the ML service did not answer. */
     strategy: HybridResponse["strategy"];
 }
@@ -49,17 +56,17 @@ function undecided(text: string): number {
     return 0;
 }
 
-/** Answers a question from the papers that search found. The sources come first, then the text. */
+/** Answers a question from the texts that search found. The sources come first, then the text. */
 export async function* answer(question: string, found: Found, { model, breaker, signal, onFailure }: Options): AsyncGenerator<ChatEvent> {
-    const sources = found.results.map(({ score: _, ...paper }, i) =>
-        ({ ...paper, number: i + 1, url: `https://arxiv.org/abs/${paper.arxivId}` }));
+    const sources = found.texts.map(({ text: _, ...source }, i) =>
+        ({ ...source, number: i + 1, url: source.passage?.url ?? `https://arxiv.org/abs/${source.arxivId}` }));
     yield { type: "sources", sources, strategy: found.strategy };
     if (sources.length === 0) return yield { type: "done", status: "no_answer", cited: [] };
 
     let text = "";
     let sent = 0;
     try {
-        const words = model.write(chatMessages(question, found.abstracts), signal)[Symbol.asyncIterator]();
+        const words = model.write(chatMessages(question, found.texts), signal)[Symbol.asyncIterator]();
         // The breaker decides on the first word: after that the model is clearly up.
         let next = await breaker.run(() => words.next());
         while (!next.done) {

@@ -113,7 +113,7 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
             const { q, limit, rerank, ...filters } = request.query;
             const indexTiming: Record<string, number> = {};
             const index = await timed(indexTiming, "index", paperIndex);
-            const { timings, named, ...response } = await hybridSearch(app.db, index, ml, q, {
+            const { timings, named, passageIds: _, ...response } = await hybridSearch(app.db, index, ml, q, {
                 limit,
                 rerank,
                 filters,

@@ -343,6 +343,7 @@ export const nearestPassagesSql = (active: { model: string; dimensions: number }
 export const SELECT_PASSAGES_SQL = `
     SELECT
         s.id AS "passageId",
+        d.arxiv_id AS "arxivId",
         p.label,
         p.heading,
         s.content AS text,

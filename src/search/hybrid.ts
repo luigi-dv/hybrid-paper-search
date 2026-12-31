@@ -40,6 +40,8 @@ export interface HybridResponse {
     strategy: "hybrid" | "bm25";
     reranked: boolean;
     results: HybridResult[];
+    /** The ids of the nearest passages of any paper, best first. Several can be of the same paper. */
+    passageIds: string[];
     /** How many papers the query named directly, by id or author. */
     named: number;
     /** Milliseconds per stage, for the log. */
@@ -61,7 +63,7 @@ export async function hybridSearch(
     const timings: Record<string, number> = {};
     const params = filterParams(filters);
     const allowed = params && await timed(timings, "filter", () => allowedDocs(db, index, params));
-    if (allowed?.size === 0) return { strategy, reranked: false, results: [], named: 0, timings };
+    if (allowed?.size === 0) return { strategy, reranked: false, results: [], passageIds: [], named: 0, timings };
 
     let hits = await timed(timings, "bm25", () => index.bm25.search(query, HYBRID_DEPTH, allowed));
 
@@ -77,9 +79,11 @@ export async function hybridSearch(
     }
     // Which passage was nearer than the abstract, for each paper that has one.
     let passageOf = new Map<number, string>();
+    let passageIds: string[] = [];
     if (vector !== undefined && active !== undefined) {
         const queryVector = vector;
-        const dense = await timed(timings, "vector", () => nearest(db, index, active, queryVector, fullText, params));
+        const { hits: dense, passageIds: ids } = await timed(timings, "vector", () => nearest(db, index, active, queryVector, fullText, params));
+        passageIds = ids;
         passageOf = new Map(dense.flatMap(({ doc, passageId }) => (passageId ? [[doc, passageId]] : [])));
         hits = weighted(hits, dense, HYBRID_DENSE_WEIGHT);
         strategy = "hybrid";
@@ -117,13 +121,13 @@ export async function hybridSearch(
         const passage = passageFor(doc);
         return [{ arxivId, title, authors, publishedDate, categories, score, ...(passage && { passage }) }];
     });
-    return { strategy, reranked, results, named: named.length, timings };
+    return { strategy, reranked, results, passageIds, named: named.length, timings };
 }
 
 /** The nearest papers. A paper is as near as its nearest text: the abstract, or with `fullText` one of its passages. */
 async function nearest(
     db: pg.Pool, index: PaperIndex, active: StoredModel, vector: number[], fullText: boolean, filter?: unknown[],
-): Promise<(Hit & { passageId?: string | undefined })[]> {
+): Promise<{ hits: (Hit & { passageId?: string | undefined })[]; passageIds: string[] }> {
     const params = [...(filter ?? []), toVectorLiteral(vector), HYBRID_DEPTH];
     const rows = await inTransaction(db, async (client) => {
         await client.query(SET_EF_SEARCH_SQL, [String(HYBRID_DEPTH)]);
@@ -139,10 +143,14 @@ async function nearest(
         const doc = index.position.get(chunkId);
         if (doc !== undefined && score > (best.get(doc)?.score ?? -Infinity)) best.set(doc, { score, passageId });
     }
-    return sortHits(Array.from(best, ([doc, hit]) => ({ doc, ...hit })));
+    return {
+        hits: sortHits(Array.from(best, ([doc, hit]) => ({ doc, ...hit }))),
+        passageIds: rows.flatMap(({ passageId }) => passageId ?? []),
+    };
 }
 
-async function selectPassages(db: pg.Pool, ids: string[]): Promise<Map<string, Passage>> {
+/** What to show of these passages, by their id. */
+export async function selectPassages(db: pg.Pool, ids: string[]): Promise<Map<string, Passage>> {
     const { rows } = await db.query<Passage & { passageId: string }>(SELECT_PASSAGES_SQL, [ids]);
     return new Map(rows.map(({ passageId, ...passage }) => [passageId, passage]));
 }
