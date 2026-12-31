@@ -61,7 +61,7 @@ export async function hybridSearch(
 ): Promise<HybridResponse> {
     let strategy: HybridResponse["strategy"] = "bm25";
     const timings: Record<string, number> = {};
-    const params = filterParams(filters);
+    const params = filterParams(filters, index);
     const allowed = params && await timed(timings, "filter", () => allowedDocs(db, index, params));
     if (allowed?.size === 0) return { strategy, reranked: false, results: [], passageIds: [], named: 0, timings };
 

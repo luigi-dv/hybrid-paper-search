@@ -60,6 +60,7 @@ const hybridSchema = {
             rerank: { type: "boolean", default: false },
             category: { type: "string", pattern: "^[A-Za-z-]+(\\.[A-Za-z-]+)?$", maxLength: 30 },
             author: { type: "string", pattern: "[\\p{L}\\p{N}]", maxLength: 100 },
+            authorName: { type: "string", pattern: "[\\p{L}\\p{N}]", maxLength: 200 },
             yearFrom: { type: "integer", minimum: 1900, maximum: 2100 },
             yearTo: { type: "integer", minimum: 1900, maximum: 2100 },
         },
@@ -105,7 +106,7 @@ const hybridSchema = {
 export const searchRoutes: FastifyPluginAsync = async (app) => {
     const { index: paperIndex, ml } = app.engine;
 
-    // GET /search?q=...&limit=10&rerank=true&category=cs.IR&author=...&yearFrom=2020&yearTo=2026
+    // GET /search?q=...&limit=10&rerank=true&category=cs.IR&authorName=...&yearFrom=2020&yearTo=2026
     app.get<{ Querystring: SearchQuery & SearchFilters & { rerank: boolean } }>(
         "/",
         { schema: hybridSchema },

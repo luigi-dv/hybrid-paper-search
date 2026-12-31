@@ -163,14 +163,29 @@ test("filters limit both halves of the search, also for a named author", async (
     db.allowed = ["10", "11"];
     const { body } = await get("/search?q=retrieval&category=cs.IR&author=G%C3%B6del&yearFrom=2020&yearTo=2025");
     assert.deepEqual(ids(body).sort(), ["a", "b"]);
-    const params = ["cs.IR", ["godel"], "2020-01-01", "2025-12-31"];
+    const params = ["cs.IR", ["godel"], "2020-01-01", "2025-12-31", ["Kurt Gödel"]];
     assert.deepEqual(db.queries.find((x) => x.sql === FILTERED_CHUNKS_SQL)?.params, params);
-    assert.deepEqual(db.queries.find((x) => x.sql === NEAREST_FILTERED_SQL)?.params.slice(0, 4), params);
+    assert.deepEqual(db.queries.find((x) => x.sql === NEAREST_FILTERED_SQL)?.params.slice(0, 5), params);
 
     db.allowed = ["12"];
     assert.deepEqual(ids((await get("/search?q=Kurt%20Godel&category=cs.CL")).body), ["c"]);
     db.allowed = [];
     assert.deepEqual((await get("/search?q=retrieval&category=math.GT")).body.results, []);
+});
+
+test("an author filter means one person, by some words or by the whole name", async () => {
+    const { db, get } = await setup(embedding);
+    db.chunks = [...chunks, { ...chunks[0]!, chunkId: "16", arxivId: "f", ...meta(["Wei Ming Chen", "KURT GODEL"], "cs.IR", 2026) }];
+    const names = async (filter: string) => {
+        db.queries = [];
+        await get(`/search?q=retrieval&${filter}`);
+        return (db.queries.find((x) => x.sql === FILTERED_CHUNKS_SQL)?.params[4] as string[]).sort();
+    };
+    assert.deepEqual(await names("author=Maria%20Chen"), []); // Maria Silva and Wei Chen wrote one together
+    assert.deepEqual(await names("author=chen"), ["Wei Chen", "Wei Ming Chen"]);
+    assert.deepEqual(await names("authorName=wei%20chen"), ["Wei Chen"]);
+    assert.deepEqual(await names("authorName=Kurt%20G%C3%B6del"), ["KURT GODEL", "Kurt Gödel"]); // every spelling
+    assert.deepEqual(await names("authorName=chen"), []);
 });
 
 test("authors are suggested from the beginnings of their names", async () => {
