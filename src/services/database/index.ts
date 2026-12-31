@@ -1,6 +1,6 @@
 import pg from "pg";
 
-import { DB_CONNECT_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS } from "@/constants";
+import { DB_CONNECT_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS, SERVICE_NAME } from "@/constants";
 import { requireEnv } from "@/helpers";
 import { logger } from "@/services/logger";
 
@@ -12,6 +12,8 @@ export const pool = new pg.Pool({
     user: process.env.PGUSER ?? "app",
     database: process.env.PGDATABASE ?? "hps",
     password: requireEnv("POSTGRES_PASSWORD"),
+    // PostgreSQL shows it for each connection, so the monitor sees which programs are at work.
+    application_name: SERVICE_NAME,
     max: 10,
     connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
     statement_timeout: DB_STATEMENT_TIMEOUT_MS,

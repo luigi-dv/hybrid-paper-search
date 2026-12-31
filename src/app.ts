@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { PROXY_HOPS } from "@/constants";
 import { requestIdFrom, runWithRequestId } from "@/helpers";
 import { createSqsQueue, impatientClient } from "@/ingest/queue";
+import { activityPlugin } from "@/plugins/activity";
 import { databasePlugin } from "@/plugins/database";
 import { enginePlugin } from "@/plugins/engine";
 import { errorsPlugin } from "@/plugins/errors";
@@ -36,6 +37,7 @@ export async function buildServer(log = logger, lookups = lookupsQueue(), proxyH
     });
 
     await app.register(errorsPlugin);
+    await app.register(activityPlugin);
     await app.register(databasePlugin);
     await app.register(enginePlugin);
 

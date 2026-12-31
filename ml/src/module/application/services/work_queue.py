@@ -46,6 +46,7 @@ class WorkQueue:
         self._max_waiting = max_waiting
         self._max_wait = max_wait
         self._running = {kind: 0 for kind in Kind}
+        self._finished = {kind: 0 for kind in Kind}
         self._lines: dict[Kind, deque[asyncio.Future]] = {kind: deque() for kind in Kind}
 
     async def run(self, kind: Kind, work: Callable[[], T]) -> T:
@@ -53,8 +54,19 @@ class WorkQueue:
         # In a copy of the context, so that log lines in the thread have the request id.
         job = asyncio.get_running_loop().run_in_executor(None, copy_context().run, work)
         # The slot is free when the thread is done, also when the caller has left before that.
-        job.add_done_callback(lambda _: self._release(kind))
+        job.add_done_callback(lambda _: self._finish(kind))
         return await asyncio.shield(job)
+
+    def activity(self) -> dict[str, dict[str, int]]:
+        """What runs and waits now, and what finished since the start. For the monitor."""
+        return {
+            kind.name.lower(): {
+                "running": self._running[kind],
+                "waiting": len(self._lines[kind]),
+                "finished": self._finished[kind],
+            }
+            for kind in Kind
+        }
 
     async def _turn(self, kind: Kind) -> None:
         line = self._lines[kind]
@@ -81,6 +93,10 @@ class WorkQueue:
             return False
         slow = self._running[Kind.RERANK] + self._running[Kind.PAPERS]
         return kind is Kind.QUERY or slow < self._slots - 1
+
+    def _finish(self, kind: Kind) -> None:
+        self._finished[kind] += 1
+        self._release(kind)
 
     def _release(self, kind: Kind) -> None:
         self._running[kind] -= 1

@@ -106,6 +106,22 @@ class WorkQueueTest(unittest.IsolatedAsyncioTestCase):
         request_id.set("abc-1")
         self.assertEqual(await any_queue().run(Kind.QUERY, request_id.get), "abc-1")
 
+    async def test_it_counts_what_runs_waits_and_finished(self):
+        queue = any_queue()
+        await queue.run(Kind.QUERY, lambda: None)
+        free = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        hold = asyncio.run_coroutine_threadsafe
+        papers = [
+            asyncio.create_task(queue.run(Kind.PAPERS, lambda: hold(free.wait(), loop).result())) for _ in range(2)
+        ]
+        await asyncio.sleep(0.01)
+        self.assertEqual(queue.activity()["query"], {"running": 0, "waiting": 0, "finished": 1})
+        self.assertEqual(queue.activity()["papers"], {"running": 1, "waiting": 1, "finished": 0})
+        free.set()
+        await asyncio.gather(*papers)
+        self.assertEqual(queue.activity()["papers"], {"running": 0, "waiting": 0, "finished": 2})
+
     def test_one_slot_is_not_enough(self):
         with self.assertRaises(ValueError):
             any_queue(slots=1)

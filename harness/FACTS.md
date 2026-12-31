@@ -279,6 +279,19 @@ Source: `npm run eval:fulltext`, on our 305 papers. 145 of them have full text: 
 - Through the API on the held-out 27: first for 25, median 60 ms for the whole request. With reranking first for 26, 0.7 s each.
 - All 114 links to a section in those results point to a place that exists on the page.
 
+## What the monitor costs, 2026-12-31
+
+480 searches one after another on an M3 Pro, in 16 blocks with the monitor's page open or closed in turns.
+
+| | Closed | Open |
+|---|---|---|
+| Median search | 55.0 ms | 54.6 ms |
+| 95% of searches are faster than | 65.0 ms | 65.0 ms |
+
+- Difference of the medians: between -1.4 and 0.6 ms (95% interval), so none was found.
+- The monitor used 0.3% of one CPU core. What it costs the database and Docker is not in that number.
+- The counters in the API are always on: 11.4 instead of 10.0 microseconds for an empty request.
+
 ## Chat answers from the full text, 2026-12-31
 
 Source: `npm run eval:chat` with `qwen3.5:4b`, 58 questions. New: 24 about facts that are only in a section or a caption,

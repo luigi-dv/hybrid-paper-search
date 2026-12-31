@@ -180,6 +180,9 @@ events `sources`, `text` and `done`. The answer uses only those texts, and each 
 abstract or, for example, Section 4.2. If they do not contain it, the status is `no_answer`. Without a chat model the
 papers still come back, with `search_only`. A small model can misread a paper, so check the source.
 
+To see which parts are at work, run `npm run monitor` and open http://localhost:3100. It is a separate program for this
+machine only, and asks nothing while its page is closed.
+
 **6. Tests and evaluation**
 
 ```bash

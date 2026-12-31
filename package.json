@@ -17,6 +17,7 @@
     "queue": "SERVICE_NAME=hps-publisher tsx --env-file=.env src/publish.ts",
     "lookup": "SERVICE_NAME=hps-lookup tsx --env-file=.env src/lookup.ts",
     "worker": "SERVICE_NAME=hps-worker tsx --env-file=.env src/worker.ts",
+    "monitor": "SERVICE_NAME=hps-monitor tsx --env-file=.env src/monitor/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "ARXIV_DELAY_MS=1 tsx --test \"tests/**/*.test.ts\"",
     "eval": "tsx src/eval/main.ts",

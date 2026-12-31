@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Which parts of the paper search are at work right now.">
+<title>Monitor - Paper search</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+    color-scheme: light dark;
+    --page: light-dark(#ffffff, #14171c);
+    --quiet: light-dark(#eef2f7, #222831);
+    --ink: light-dark(#17202b, #e8ecf1);
+    --soft: light-dark(#566273, #a3aebc);
+    --line: light-dark(#c3ccd7, #46505e);
+    --link: light-dark(#1f55c4, #8ab4ff);
+    --good: light-dark(#0b7a50, #45c493);
+    --bad: light-dark(#b3261e, #ff9a91);
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 2.5rem 1.25rem 4rem; max-width: 66rem; font: 1rem/1.5 "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, sans-serif; color: var(--ink); background: var(--page); }
+h1 { margin: 0 0 .5rem; font-size: clamp(1.75rem, 5vw, 2.25rem); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
+h2 { margin: 0 0 .75rem; font-size: 1.125rem; font-weight: 600; }
+p { margin: 0; }
+.soft { color: var(--soft); }
+.bad { color: var(--bad); }
+
+#map { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem 5rem; margin: 2rem 0 3rem; padding: 0; list-style: none; }
+#map > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+path.off { stroke-dasharray: 3 5; }
+path.used { stroke: var(--link); stroke-width: 3; }
+.part { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 0 .75rem; padding: .8rem 1rem; background: var(--page); border: 1px solid var(--line); border-radius: 6px; }
+.part[data-state=working] { background: var(--quiet); border-color: var(--ink); }
+.part[data-state=off] { border-style: dashed; }
+.part[data-state=problem] { border-color: var(--bad); }
+.name { font-weight: 600; }
+.state { display: flex; gap: .4rem; align-items: center; font-size: .875rem; font-weight: 600; }
+.state::before { width: .65rem; height: .65rem; content: ""; border: 2px solid currentColor; border-radius: 50%; }
+[data-state=working] .state { color: var(--good); }
+[data-state=working] .state::before { background: currentColor; }
+[data-state=ready] .state { color: var(--good); }
+[data-state=off] .state { color: var(--soft); }
+[data-state=off] .state::before { height: 0; border-width: 1px; border-radius: 0; }
+[data-state=problem] .state { color: var(--bad); }
+[data-state=problem] .state::before { border-radius: 0; background: currentColor; transform: rotate(45deg) scale(.85); }
+.uses, .note { grid-column: 1 / -1; font-size: .875rem; overflow-wrap: anywhere; }
+[data-id=web] { grid-area: 2 / 1; } [data-id=api] { grid-area: 2 / 2; }
+[data-id=database] { grid-area: 1 / 3; } [data-id=ml] { grid-area: 2 / 3; } [data-id=chat] { grid-area: 3 / 3; }
+[data-id=queue] { grid-area: 3 / 2; } [data-id=workers] { grid-area: 4 / 2; } [data-id=aws] { grid-area: 3 / 1; }
+
+.below { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 2.5rem 3rem; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+caption { padding-bottom: .5rem; font-size: 1.125rem; font-weight: 600; text-align: left; }
+th, td { padding: .45rem 0 .45rem .75rem; font-weight: 400; text-align: right; border-top: 1px solid var(--line); }
+thead th { font-size: .875rem; color: var(--soft); border: 0; }
+tr > :first-child { padding-left: 0; text-align: left; }
+ol { margin: 0; padding: 0; list-style: none; }
+ol li { padding: .45rem 0; border-top: 1px solid var(--line); }
+time { margin-right: .75rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+@media (max-width: 50rem) {
+    #map { grid-template-columns: 1fr; gap: .75rem; }
+    #map > svg { display: none; }
+    .part { grid-area: auto !important; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Monitor</h1>
+<p id="when" class="soft">Asking every part</p>
+<ul id="map" aria-label="Parts of the paper search"><svg aria-hidden="true"></svg></ul>
+<div class="below">
+<section>
+<table><caption>Requests</caption><thead><tr><th scope="col">What</th><th scope="col">Now</th><th scope="col">Done</th><th scope="col">Failed</th><th scope="col">Average</th></tr></thead><tbody id="requests"></tbody></table>
+</section>
+<section>
+<table><caption>Steps of a search</caption><thead><tr><th scope="col">Step</th><th scope="col">Times</th><th scope="col">Average</th></tr></thead><tbody id="stages"></tbody></table>
+</section>
+<section>
+<h2>Changes since you opened this page</h2>
+<div role="log"><ol id="changes"><li class="soft">None yet.</li></ol></div>
+</section>
+</div>
+</main>
+<script type="module">
+const WORDS = { working: "Working", ready: "Ready", off: "Off", problem: "Problem" };
+const LINKS = ["web-api", "api-database", "api-ml", "api-chat", "api-queue", "queue-workers", "aws-queue"];
+const $ = (id) => document.getElementById(id);
+const map = $("map"), svg = map.querySelector("svg");
+const make = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? "", className: className ?? "" });
+// Only what changed is written, so a screen reader and a text selection are not disturbed.
+const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+const clock = (at) => new Date(at).toLocaleTimeString("en-GB");
+const time = (ms) => ms === null ? "–" : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : ms >= 10 ? `${Math.round(ms)} ms` : `${ms.toFixed(1)} ms`;
+const memory = (mb) => mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`;
+
+const nodes = {}, before = {};
+let view;
+
+function showPart({ id, name, uses, state, note, memoryMb }) {
+    let node = nodes[id];
+    if (!node) {
+        node = nodes[id] = make("li", "", "part");
+        node.dataset.id = id;
+        node.append(make("span", name, "name"), make("span", "", "state"), make("span", uses, "uses soft"), make("span", "", "note"));
+        map.append(node);
+    }
+    node.dataset.state = state;
+    write(node.children[1], WORDS[state]);
+    write(node.children[3], memoryMb ? `${note} ${memory(memoryMb)} of memory.` : note);
+
+    // Working and ready are both fine, and change all the time.
+    const kind = state === "working" ? "ready" : state;
+    if (before[id] !== undefined && before[id] !== kind) {
+        const item = make("li", `${name}: ${{ ready: "works again", off: "went off", problem: "has a problem" }[kind]}`);
+        item.prepend(make("time", clock(view.at)));
+        if ($("changes").firstElementChild?.className === "soft") $("changes").replaceChildren();
+        $("changes").prepend(item);
+        while ($("changes").children.length > 20) $("changes").lastElementChild.remove();
+    }
+    before[id] = kind;
+}
+
+function drawLinks() {
+    const box = map.getBoundingClientRect();
+    svg.replaceChildren(...LINKS.flatMap((link) => {
+        const [from, to] = link.split("-");
+        if (!nodes[from] || !nodes[to]) return [];
+        const a = nodes[from].getBoundingClientRect(), b = nodes[to].getBoundingClientRect();
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        const below = Math.abs(a.left - b.left) < 5;
+        const [x1, y1, x2, y2] = below
+            ? [a.left + a.width / 2, a.bottom, b.left + b.width / 2, b.top]
+            : [a.right, a.top + a.height / 2, b.left, b.top + b.height / 2];
+        const middle = (x1 + x2) / 2 - box.left;
+        path.setAttribute("d", below
+            ? `M${x1 - box.left} ${y1 - box.top}V${y2 - box.top}`
+            : `M${x1 - box.left} ${y1 - box.top}C${middle} ${y1 - box.top} ${middle} ${y2 - box.top} ${x2 - box.left} ${y2 - box.top}`);
+        const off = [from, to].some((id) => ["off", "problem"].includes(nodes[id].dataset.state));
+        path.setAttribute("class", view.used.includes(link) ? "used" : off ? "off" : "");
+        return [path];
+    }));
+}
+
+function fill(id, rows, columns, empty) {
+    const body = $(id);
+    if (rows.length === 0) {
+        const cell = make("td", empty, "soft");
+        cell.colSpan = columns;
+        const row = make("tr");
+        row.append(cell);
+        return body.replaceChildren(row);
+    }
+    body.replaceChildren(...rows.map(([name, ...cells]) => {
+        const row = make("tr"), head = make("th", name);
+        head.scope = "row";
+        row.append(head, ...cells.map((cell) => (cell instanceof Node ? cell : make("td", String(cell)))));
+        return row;
+    }));
+}
+
+function show(next) {
+    view = next;
+    write($("when"), `Asked at ${clock(view.at)}, and again every 2 seconds while this page is open. The numbers cover the last ${view.seconds} seconds.`);
+    $("when").className = "soft";
+    map.style.opacity = "";
+    view.parts.forEach(showPart);
+    drawLinks();
+    fill("requests", view.requests.map(({ name, active, finished, failed, ms }) => [name, active, finished, make("td", String(failed), failed ? "bad" : ""), time(ms)]), 5, "None in this time.");
+    fill("stages", view.stages.map(({ name, finished, ms }) => [name, finished, time(ms)]), 3, "No search in this time.");
+}
+
+function lost() {
+    $("when").className = "bad";
+    write($("when"), view ? `The monitor does not answer. This is how it was at ${clock(view.at)}.` : "The monitor does not answer. Start it with npm run monitor.");
+    map.style.opacity = ".5";
+}
+
+let stream;
+// A hidden tab does not watch, so nothing is asked for it.
+function follow() {
+    stream?.close();
+    if (document.hidden) return;
+    stream = new EventSource("/events");
+    stream.onmessage = ({ data }) => show(JSON.parse(data));
+    stream.onerror = lost;
+}
+document.addEventListener("visibilitychange", follow);
+new ResizeObserver(() => view && drawLinks()).observe(map);
+follow();
+</script>
+</body>
+</html>
