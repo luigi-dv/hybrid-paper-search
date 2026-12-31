@@ -9,7 +9,8 @@ const answers = (body: BodyInit, init?: ResponseInit): Fetch => async () => new 
 
 test("the page address becomes an API address, without empty or unknown parts", () => {
     assert.equal(searchPath(new URLSearchParams("q=")), undefined);
-    assert.equal(searchPath(new URLSearchParams("category=cs.IR")), undefined);
+    assert.equal(searchPath(new URLSearchParams("rerank=true&limit=50")), undefined);
+    assert.equal(searchPath(new URLSearchParams("q=+&authorName=Wei+Chen")), "/search?authorName=Wei+Chen");
     assert.equal(searchPath(new URLSearchParams("q= a%26b &category=&yearFrom=2020&utm=x&limit=50")), "/search?q=a%26b&yearFrom=2020&limit=50");
 });
 

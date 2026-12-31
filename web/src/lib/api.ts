@@ -23,8 +23,11 @@ export interface Passage {
     license: string;
 }
 
-/** "bm25" means that only words were compared, because the embedding model did not answer. */
-export type Strategy = "hybrid" | "bm25";
+/**
+ * "bm25" means that only words were compared, because the embedding model did not answer.
+ * "newest" is a search with filters and no words: nothing was compared.
+ */
+export type Strategy = "hybrid" | "bm25" | "newest";
 
 export interface Found {
     papers: Paper[];
@@ -84,18 +87,18 @@ export function readTimings(header: string | null): Record<string, number> {
 }
 
 /** What a search address can hold. The names are those of the API. */
-export const FILTERS = ["category", "author", "yearFrom", "yearTo", "rerank"] as const;
+export const FILTERS = ["category", "author", "authorName", "yearFrom", "yearTo", "rerank"] as const;
 
 /** The API address for the search in a page address. Undefined when there is nothing to search. */
 export function searchPath(params: URLSearchParams): string | undefined {
     const q = params.get("q")?.trim();
-    if (!q) return undefined;
-    const wanted = new URLSearchParams({ q });
+    const wanted = new URLSearchParams(q ? { q } : {});
     for (const name of [...FILTERS, "limit"]) {
         const value = params.get(name)?.trim();
         if (value) wanted.set(name, value);
     }
-    return `/search?${wanted}`;
+    // Reranking or a number of results alone is nothing to search for.
+    return FILTERS.some((name) => name !== "rerank" && wanted.has(name)) || q ? `/search?${wanted}` : undefined;
 }
 
 export async function search(fetch: Fetch, path: string): Promise<Found> {
