@@ -263,6 +263,22 @@ Source: `npm run fulltext`, then counts in the database.
 - The reader lost 1,343 of 717,335 words (0.2%), compared with all the text of the same pages outside references, tables, formulas and figures.
 - Half of the sections are shorter than 1,381 characters, 9 of 10 shorter than 4,160. The longest has 67,498, so search must cut them.
 
+## Search in the full text, 2026-12-31
+
+Source: `npm run eval:fulltext`, on our 305 papers. 145 of them have full text: 13,180 passages, 175 MB of vectors with their index.
+
+| Questions | Abstracts only: first / top 5 | With passages: first / top 5 | Change in MRR@10 (95%) |
+|---|---|---|---|
+| 27 about details in the text, to choose the method | 19 / 24 | 25 / 27 | +0.191 (0.074 to 0.327) |
+| 27 about details in the text, held out | 23 / 25 | 25 / 27 | +0.068 (0.012 to 0.136) |
+| 22 older questions, from abstracts | 22 / 22 | 22 / 22 | 0 |
+| 145 last sentences of abstracts, papers with full text | 133 / 142 | 138 / 143 | +0.021 (0.003 to 0.041) |
+| 160 last sentences of abstracts, papers without | 146 / 154 | 146 / 152 | -0.003 (-0.013 to 0.007) |
+
+- The agent wrote the questions from the passages, and only about papers with full text. Real questions are vaguer, so expect less.
+- Through the API on the held-out 27: first for 25, median 60 ms for the whole request. With reranking first for 26, 0.7 s each.
+- All 114 links to a section in those results point to a place that exists on the page.
+
 ## The page, 2026-12-31
 
 Source: the built page in headless Chrome on the M3 Pro, with the API on the same machine.
