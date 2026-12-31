@@ -142,6 +142,9 @@ All routes take `q` (required) and `limit` (1 to 50, default 10), and return
 author's name or an arXiv id puts those papers first. Its results also have `authors`, `publishedDate` and `categories`.
 If your database is older than these fields, run `npm run backfill` once.
 
+`npm run licenses` looks up the license of each stored paper that has none yet. Full text, which is not built yet, will
+only be stored for papers under CC BY or CC BY-SA. Run it again after adding papers.
+
 `/search` also takes `rerank=true`, and its answer has `strategy` and `reranked`. The
 first reranked search downloads and loads a 1.1 GB model. If that takes too long, the
 results keep their first order and `reranked` is `false`.

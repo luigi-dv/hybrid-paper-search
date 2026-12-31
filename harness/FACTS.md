@@ -237,3 +237,20 @@ an abstract. Of the 12 others, 7 ask for a detail that the paper's abstract does
 that cite the right paper and misstate it: one says the note is newer when the paper says the lookup is, one says
 checking "falls further to 51%" from 27%. The questions also use words from the abstracts, so real ones are harder.
 Times vary: a first Qwen run, during a download, took 3.3 s and 4.9 s.
+
+## Licenses of the stored papers, 2026-12-31
+
+Source: `npm run licenses`, then a count in the database.
+
+| License | Papers | Full text |
+|---|---|---|
+| CC BY 4.0 | 148 | Yes |
+| CC BY-SA 4.0 | 3 | Yes |
+| arXiv's default license | 142 | No |
+| CC BY-NC-SA 4.0 | 7 | No |
+| CC BY-NC-ND 4.0 | 4 | No |
+| None listed | 1 | No |
+
+- 305 papers took 42 s: 300 recent ones from arXiv's list, 5 one by one.
+- Attention Is All You Need, BERT, DPR and RAG use arXiv's default license, so they keep only their abstract.
+- 12 of the 151 open papers, picked at random, all have a web version on arXiv with sections, figures and captions.

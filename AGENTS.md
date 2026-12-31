@@ -56,6 +56,7 @@ considered and the trade-off, in the author's words.
 - Chat model: `ollama serve`, once `ollama pull qwen3.5:4b`
 - Chat page (dev): `npm --prefix web run dev`
 - Load data: `npm run load`
+- Licenses of new papers: `npm run licenses` (writes to the database)
 - After changing `EMBEDDING_MODEL`: `npm run embed`
 - All checks: `harness/gates.sh`
 - Tests: `npm test`
