@@ -10,3 +10,4 @@ export { isUnreachable } from "./isUnreachable";
 export { parseArxivId } from "./parseArxivId";
 export { nameWords } from "./nameWords";
 export { inTransaction } from "./inTransaction";
+export { serverTiming } from "./serverTiming";

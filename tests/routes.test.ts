@@ -54,7 +54,7 @@ async function setup(ml: Record<string, object>) {
     await app.register(searchRoutes, { prefix: "/search" });
     const get = async (url: string) => {
         const res = await app.inject(url);
-        return { status: res.statusCode, body: res.json() };
+        return { status: res.statusCode, body: res.json(), timing: String(res.headers["server-timing"]) };
     };
     return { db, get };
 }
@@ -66,8 +66,9 @@ const embedding = { "/embed": { model: "m@1", embeddings: [[1, 0]] } };
 
 test("hybrid merges both rankings and skips unknown chunks", async () => {
     const { get } = await setup(embedding);
-    const { status, body } = await get("/search?q=keyword%20retrieval");
+    const { status, body, timing } = await get("/search?q=keyword%20retrieval");
     assert.equal(status, 200);
+    assert.match(timing, /^index;dur=[\d.]+, bm25;dur=[\d.]+, embed;dur=[\d.]+, vector;dur=[\d.]+$/);
     assert.equal(body.strategy, "hybrid");
     assert.equal(body.reranked, false);
     // c: 0.6 * 1 from vectors. b: 0.4 * 1 from BM25. a: last in both lists.

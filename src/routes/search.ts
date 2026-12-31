@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 
 import { MAX_QUERY_LENGTH, SEARCH_KEYWORD_SQL, searchVectorSql } from "@/constants";
-import { isDatabaseUnavailable, timed, toVectorLiteral } from "@/helpers";
+import { isDatabaseUnavailable, serverTiming, timed, toVectorLiteral } from "@/helpers";
 import type { SearchFilters } from "@/search/filters";
 import { hybridSearch } from "@/search/hybrid";
 import { activeModel, checkModel, type StoredModel } from "@/services/embedding/models";
@@ -99,7 +99,7 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
     app.get<{ Querystring: SearchQuery & SearchFilters & { rerank: boolean } }>(
         "/",
         { schema: hybridSchema },
-        async (request) => {
+        async (request, reply) => {
             const { q, limit, rerank, ...filters } = request.query;
             const indexTiming: Record<string, number> = {};
             const index = await timed(indexTiming, "index", paperIndex);
@@ -109,6 +109,8 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
                 filters,
                 onFailure: (err, message) => request.log.error(err, message),
             });
+            const stagesMs = { ...indexTiming, ...timings };
+            reply.header("server-timing", serverTiming(stagesMs));
             request.log.info(
                 {
                     strategy: response.strategy,
@@ -118,7 +120,7 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
                     // Which filters, not their values: an author's name is part of the search text.
                     filters: Object.keys(filters),
                     named,
-                    stagesMs: { ...indexTiming, ...timings },
+                    stagesMs,
                 },
                 "search completed",
             );
