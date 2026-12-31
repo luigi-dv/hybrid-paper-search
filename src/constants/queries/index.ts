@@ -305,3 +305,55 @@ export const INSERT_PASSAGE_VECTOR_SQL = `
     VALUES ($1, $2, $3::vector)
         ON CONFLICT DO NOTHING;
 `;
+
+/**
+ * The passages nearest to a query, with the abstract of their paper. $1 = the query vector, $2 = how many.
+ * With filters: $1 to $4 are the filters, $5 = the vector, $6 = how many.
+ */
+export const nearestPassagesSql = (active: { model: string; dimensions: number }, filtered = false): string => {
+    const { embedding, size, model } = vectorsOf(active);
+    const [vector, limit] = filtered ? ["$5", "$6"] : ["$1", "$2"];
+    return `
+    WITH nearest AS MATERIALIZED (
+        SELECT v.passage_id, v.${embedding} <=> ${vector}::${size} AS distance
+        FROM passage_vectors AS v${filtered ? `
+                 INNER JOIN passages AS s
+                            ON s.id = v.passage_id
+                 INNER JOIN paper_parts AS p
+                            ON p.id = s.part_id
+                 INNER JOIN documents AS d
+                            ON d.id = p.document_id` : ""}
+        WHERE v.model = ${model}${filtered ? ` AND ${FILTER}` : ""}
+        ORDER BY v.${embedding} <=> ${vector}::${size}
+        LIMIT ${limit}
+    )
+    SELECT n.passage_id AS "passageId", c.id AS "chunkId", 1 - n.distance AS score
+    FROM nearest AS n
+             INNER JOIN passages AS s
+                        ON s.id = n.passage_id
+             INNER JOIN paper_parts AS p
+                        ON p.id = s.part_id
+             INNER JOIN chunks AS c
+                        ON c.document_id = p.document_id AND c.position = 0
+    ORDER BY n.distance;
+`;
+};
+
+// What to show of these passages, and to whom the text belongs. $1 = their ids.
+export const SELECT_PASSAGES_SQL = `
+    SELECT
+        s.id AS "passageId",
+        p.label,
+        p.heading,
+        s.content AS text,
+        'https://arxiv.org/html/' || d.arxiv_id || 'v' || f.version || coalesce('#' || p.anchor, '') AS url,
+        f.license
+    FROM passages AS s
+             INNER JOIN paper_parts AS p
+                        ON p.id = s.part_id
+             INNER JOIN full_texts AS f
+                        ON f.document_id = p.document_id
+             INNER JOIN documents AS d
+                        ON d.id = p.document_id
+    WHERE s.id = ANY($1::bigint[]);
+`;

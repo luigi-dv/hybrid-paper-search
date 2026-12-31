@@ -80,6 +80,16 @@ const hybridSchema = {
                             authors: { type: "array", items: { type: "string" } },
                             publishedDate: { type: "string" },
                             categories: { type: "array", items: { type: "string" } },
+                            passage: {
+                                type: "object",
+                                properties: {
+                                    label: { type: ["string", "null"] },
+                                    heading: { type: "string" },
+                                    text: { type: "string" },
+                                    url: { type: "string" },
+                                    license: { type: "string" },
+                                },
+                            },
                         },
                     },
                 },
@@ -107,6 +117,7 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
                 limit,
                 rerank,
                 filters,
+                fullText: true,
                 onFailure: (err, message) => request.log.error(err, message),
             });
             const stagesMs = { ...indexTiming, ...timings };

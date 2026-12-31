@@ -6,8 +6,8 @@ import Fastify from "fastify";
 import type pg from "pg";
 
 import {
-    ACTIVE_MODEL_SQL, CHUNKS_VERSION_SQL, FILTERED_CHUNKS_SQL, nearestFilteredSql, nearestSql, searchVectorSql,
-    SELECT_CHUNKS_SQL,
+    ACTIVE_MODEL_SQL, CHUNKS_VERSION_SQL, FILTERED_CHUNKS_SQL, nearestFilteredSql, nearestPassagesSql, nearestSql,
+    searchVectorSql, SELECT_CHUNKS_SQL, SELECT_PASSAGES_SQL,
 } from "@/constants";
 import { nameWords } from "@/helpers";
 import { enginePlugin } from "@/plugins/engine";
@@ -27,7 +27,7 @@ afterEach(() => mock.restoreAll());
 async function setup(ml: Record<string, object>) {
     const db = {
         version: "3:12", chunks, builds: 0, allowed: [] as string[],
-        active: "m@1", queries: [] as { sql: string; params: unknown[] }[],
+        active: "m@1", passages: [] as { passageId: string; chunkId: string; score: number }[], queries: [] as { sql: string; params: unknown[] }[],
     };
     const query = async (sql: string, params: unknown[] = []) => {
         db.queries.push({ sql, params });
@@ -37,6 +37,10 @@ async function setup(ml: Record<string, object>) {
         if (sql === SELECT_CHUNKS_SQL) {
             db.builds++;
             return { rows: db.chunks };
+        }
+        if (sql === nearestPassagesSql(model1) || sql === nearestPassagesSql(model1, true)) return { rows: db.passages };
+        if (sql === SELECT_PASSAGES_SQL) {
+            return { rows: (params[0] as string[]).map((passageId) => ({ passageId, label: "Section 2", heading: "Results", text: `text ${passageId}`, url: "https://arxiv.org/html/av1#S2", license: "CC BY 4.0" })) };
         }
         // Vector search prefers c, and also finds a chunk the index does not know.
         const rows = [["12", 0.9], ["99", 0.8], ["10", 0.5]].map(([chunkId, score]) => ({ chunkId, score }));
@@ -185,4 +189,17 @@ test("vectors of another model version are never compared", async () => {
     assert.equal((await get("/search?q=keyword%20retrieval")).body.strategy, "hybrid");
     assert.equal((await get("/search/vector?q=x")).status, 200);
     assert.ok(db.queries.some(({ sql }) => sql === searchVectorSql(model1)));
+});
+
+test("a paper is found by its full text, and says where", async () => {
+    const { db, get } = await setup(embedding);
+    // Best first, as in the database. The second passage of b and the one of c are not nearer than what we have.
+    db.passages = [["7", "11", 0.95], ["8", "11", 0.94], ["9", "12", 0.1]].map(([passageId, chunkId, score]) =>
+        ({ passageId: String(passageId), chunkId: String(chunkId), score: Number(score) }));
+    const { body, timing } = await get("/search?q=keyword%20retrieval");
+    assert.deepEqual(ids(body), ["b", "c", "a"]);
+    assert.deepEqual(body.results.map((r: { passage?: object }) => r.passage), [
+        { label: "Section 2", heading: "Results", text: "text 7", url: "https://arxiv.org/html/av1#S2", license: "CC BY 4.0" }, undefined, undefined,
+    ]);
+    assert.match(timing, /passages;dur=/);
 });
