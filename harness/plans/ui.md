@@ -33,7 +33,7 @@ Typing `@` or `author:` in the search field suggests names from the database. A 
 
 | Branch | What it adds |
 |---|---|
-| `ui/tags-api` | Suggestions for authors and categories, with the number of papers. An author tag matches one full name: today "Maria Chen" also finds a paper by Maria Silva and Wei Chen. |
+| `ui/tags-api` (built) | Suggestions for authors and categories, with the number of papers. An author tag matches one full name: today "Maria Chen" also finds a paper by Maria Silva and Wei Chen. |
 | `ui/tags-field` | The tags `author:`, `topic:` and `year:` in the search field, by keyboard and screen reader too. They stay in the page address. |
 | `ui/tags-everywhere` | Authors and categories in results add a tag when clicked. The same tags in Ask. |
 
