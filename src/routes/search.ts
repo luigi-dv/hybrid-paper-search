@@ -4,6 +4,7 @@ import { MAX_QUERY_LENGTH, SEARCH_KEYWORD_SQL, searchVectorSql } from "@/constan
 import { isDatabaseUnavailable, serverTiming, timed, toVectorLiteral } from "@/helpers";
 import type { SearchFilters } from "@/search/filters";
 import { hybridSearch } from "@/search/hybrid";
+import { newestPapers } from "@/search/newest";
 import { activeModel, checkModel, type StoredModel } from "@/services/embedding/models";
 import type { SearchResult } from "@/types";
 
@@ -55,6 +56,7 @@ const schema = { querystring: querystringSchema, response: responseSchema };
 const hybridSchema = {
     querystring: {
         ...querystringSchema,
+        required: [], // a filter alone is enough
         properties: {
             ...querystringSchema.properties,
             rerank: { type: "boolean", default: false },
@@ -70,7 +72,7 @@ const hybridSchema = {
             type: "object",
             required: ["strategy", "reranked", "results"],
             properties: {
-                strategy: { type: "string", enum: ["hybrid", "bm25"] },
+                strategy: { type: "string", enum: ["hybrid", "bm25", "newest"] },
                 reranked: { type: "boolean" },
                 results: {
                     type: "array",
@@ -107,36 +109,42 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
     const { index: paperIndex, ml } = app.engine;
 
     // GET /search?q=...&limit=10&rerank=true&category=cs.IR&authorName=...&yearFrom=2020&yearTo=2026
-    app.get<{ Querystring: SearchQuery & SearchFilters & { rerank: boolean } }>(
+    app.get<{ Querystring: Partial<Pick<SearchQuery, "q">> & Pick<SearchQuery, "limit"> & SearchFilters & { rerank: boolean } }>(
         "/",
         { schema: hybridSchema },
         async (request, reply) => {
             const { q, limit, rerank, ...filters } = request.query;
             const indexTiming: Record<string, number> = {};
             const index = await timed(indexTiming, "index", paperIndex);
-            const { timings, named, passageIds: _, ...response } = await hybridSearch(app.db, index, ml, q, {
-                limit,
-                rerank,
-                filters,
-                fullText: true,
-                onFailure: (err, message) => request.log.error(err, message),
-            });
+            const found = q === undefined
+                ? await newestPapers(app.db, index, filters, limit)
+                : await hybridSearch(app.db, index, ml, q, {
+                    limit,
+                    rerank,
+                    filters,
+                    fullText: true,
+                    onFailure: (err, message) => request.log.error(err, message),
+                });
+            if (found === undefined) {
+                return reply.code(400).send({ statusCode: 400, error: "Bad Request", message: "Search for some words, or give a filter." });
+            }
+            const { strategy, reranked, results, timings } = found;
             const stagesMs = { ...indexTiming, ...timings };
             reply.header("server-timing", serverTiming(stagesMs));
             request.log.info(
                 {
-                    strategy: response.strategy,
+                    strategy,
                     rerankRequested: rerank,
-                    reranked: response.reranked,
-                    results: response.results.length,
+                    reranked,
+                    results: results.length,
                     // Which filters, not their values: an author's name is part of the search text.
                     filters: Object.keys(filters),
-                    named,
+                    named: "named" in found ? found.named : 0,
                     stagesMs,
                 },
                 "search completed",
             );
-            return response;
+            return { strategy, reranked, results };
         },
     );
 

@@ -188,6 +188,15 @@ test("an author filter means one person, by some words or by the whole name", as
     assert.deepEqual(await names("authorName=chen"), []);
 });
 
+test("filters without words give the newest papers, and need no ML service", async () => {
+    const { db, get } = await setup({});
+    db.allowed = ["10", "11", "12"];
+    const { body } = await get("/search?category=cs.CL&rerank=true&limit=2");
+    assert.deepEqual([body.strategy, body.reranked, ids(body)], ["newest", false, ["c", "b"]]);
+    assert.equal(db.queries.some(({ sql }) => sql.includes("<=>")), false);
+    for (const url of ["/search", "/search?rerank=true", "/search?q=&category=cs.CL"]) assert.equal((await get(url)).status, 400, url);
+});
+
 test("authors are suggested from the beginnings of their names", async () => {
     const { db, get } = await setup({}); // needs no ML service
     db.chunks = [
