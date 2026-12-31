@@ -41,3 +41,10 @@ class Health:
             The process can serve requests: the embedding model is loaded.
             """
             return {"status": "ok", "model": container.embedding_model.name}
+
+        @self.router.get("/activity")
+        async def activity(container: Annotated[Container, Depends(get_container)]):
+            """
+            What the models work on now, and how much they did since the start. Only numbers.
+            """
+            return container.work_queue.activity()
