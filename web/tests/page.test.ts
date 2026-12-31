@@ -36,7 +36,7 @@ test("every failure has words for the reader", async () => {
         assert.rejects(call(fetch, "/search"), (err) => err instanceof Problem && message.test(err.message));
     await refused(async () => { throw new TypeError("fetch failed"); }, /does not answer/);
     await refused(answers("", { status: 429 }), /Wait a minute/);
-    await refused(answers('{"message":"querystring/yearFrom must be >= 1900"}', { status: 400 }), /1900/);
+    await refused(answers('{"message":"querystring/yearFrom must be >= 1900"}', { status: 400 }), /^Use years from 1900 to 2100/);
     await refused(answers("<html>Bad gateway", { status: 502 }), /does not answer/);
 });
 

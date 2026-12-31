@@ -35,6 +35,7 @@ export class Problem extends Error {}
 
 const NO_ANSWER = "The server does not answer. Check that it is running, then try again.";
 const TOO_MANY = "Too many requests in a short time. Wait a minute, then try again.";
+const BAD_YEAR = "Use years from 1900 to 2100.";
 const WAIT_MS = 20_000;
 
 export type Fetch = typeof globalThis.fetch;
@@ -52,6 +53,8 @@ export async function call(fetch: Fetch, path: string, init: RequestInit = {}): 
     if (res.status === 429) throw new Problem(TOO_MANY);
     // The API explains its errors. A proxy in front of it does not.
     const { message } = (await res.json().catch(() => ({}))) as { message?: string };
+    // Its message about a year is written for programs: "querystring/yearFrom must be >= 1900".
+    if (message?.startsWith("querystring/year")) throw new Problem(BAD_YEAR);
     throw new Problem(message ?? NO_ANSWER);
 }
 
