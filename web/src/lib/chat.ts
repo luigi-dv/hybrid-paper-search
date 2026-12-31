@@ -3,8 +3,18 @@ import { call, type Paper, postJson, type Strategy } from "./api.ts";
 /** The events of `POST /chat`. The API defines them in `src/chat/answer.ts`. */
 export type Status = "answered" | "unsourced" | "no_answer" | "search_only" | "interrupted";
 
+/** One text that the answer can cite: a passage or, without one, the abstract. */
 export interface Source extends Paper {
     number: number;
+    /** The exact place. */
+    url: string;
+}
+
+/** The texts of one paper come one after the other. This puts them together. */
+export function byPaper(sources: Source[]): Source[][] {
+    const papers = new Map<string, Source[]>();
+    for (const source of sources) papers.set(source.arxivId, [...(papers.get(source.arxivId) ?? []), source]);
+    return [...papers.values()];
 }
 
 /** Milliseconds from the start, measured by the API. */

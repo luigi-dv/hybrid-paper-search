@@ -11,6 +11,10 @@ export interface Paper {
     passage?: Passage;
 }
 
+/** "Results > Ablation" -> "Section 4.2: Ablation" */
+export const placeOf = ({ label, heading }: Passage): string =>
+    [label, heading.split(" > ").at(-1)].filter(Boolean).join(": ") || "Full text";
+
 export interface Passage {
     label: string | null;
     heading: string;
