@@ -54,6 +54,8 @@ export const PROXY_HOPS = Number(process.env.PROXY_HOPS ?? 0);
 // The best value for bge-small on SciFact train. Harrier does slightly better there with more, but
 // finds fewer papers by a surname and title words. See harness/FACTS.md.
 export const HYBRID_DENSE_WEIGHT = 0.6;
+// The longest passage of a full text, in characters: about 300 tokens, so the model reads all of it.
+export const PASSAGE_LENGTH = 1200;
 // How many documents BM25 and vector search each return before they are merged.
 export const HYBRID_DEPTH = 100;
 // How many of the merged documents the reranker reads.

@@ -108,11 +108,11 @@ const vectorsOf = ({ model, dimensions }: { model: string; dimensions: number })
     };
 };
 
-export const createVectorIndexSql = (stored: { model: string; dimensions: number }): string => {
+export const createVectorIndexSql = (table: "chunk_vectors" | "passage_vectors", stored: { model: string; dimensions: number }): string => {
     const { embedding, model } = vectorsOf(stored);
-    const name = `chunk_vectors_${createHash("sha256").update(stored.model).digest("hex").slice(0, 12)}`;
+    const name = `${table}_${createHash("sha256").update(stored.model).digest("hex").slice(0, 12)}`;
     return `
-    CREATE INDEX IF NOT EXISTS ${name} ON chunk_vectors
+    CREATE INDEX IF NOT EXISTS ${name} ON ${table}
         USING hnsw ((${embedding}) vector_cosine_ops) WHERE model = ${model};`;
 };
 
@@ -268,4 +268,40 @@ export const INSERT_PARTS_SQL = `
     INSERT INTO paper_parts (document_id, position, kind, label, heading, anchor, content)
     SELECT $1, part.position - 1, value ->> 'kind', value ->> 'label', value ->> 'heading', value ->> 'anchor', value ->> 'content'
     FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS part (value, position);
+`;
+
+// Sections and captions that are not cut into passages yet, after the id $1. $2 = how many.
+export const UNCUT_PARTS_SQL = `
+    SELECT p.id, p.content
+    FROM paper_parts AS p
+    WHERE p.id > $1 AND NOT EXISTS (SELECT 1 FROM passages WHERE part_id = p.id)
+    ORDER BY p.id
+    LIMIT $2;
+`;
+
+// $1 = the part, $2 = its passages in reading order.
+export const INSERT_PASSAGES_SQL = `
+    INSERT INTO passages (part_id, position, content)
+    SELECT $1, position - 1, content
+    FROM unnest($2::text[]) WITH ORDINALITY AS passage (content, position)
+        ON CONFLICT DO NOTHING;
+`;
+
+// Like MISSING_VECTORS_SQL. The model also reads the title and the heading: "It improves by 3%" alone says little.
+export const MISSING_PASSAGE_VECTORS_SQL = `
+    SELECT s.id, concat_ws(E'\\n', d.title, p.heading, s.content) AS content
+    FROM passages AS s
+             INNER JOIN paper_parts AS p
+                        ON p.id = s.part_id
+             INNER JOIN documents AS d
+                        ON d.id = p.document_id
+    WHERE NOT EXISTS (SELECT 1 FROM passage_vectors AS v WHERE v.model = $1 AND v.passage_id = s.id)
+    ORDER BY s.id
+    LIMIT $2;
+`;
+
+export const INSERT_PASSAGE_VECTOR_SQL = `
+    INSERT INTO passage_vectors (passage_id, model, embedding)
+    VALUES ($1, $2, $3::vector)
+        ON CONFLICT DO NOTHING;
 `;
