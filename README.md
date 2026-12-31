@@ -88,6 +88,7 @@ docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/004
 docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/005_chunk_vectors.sql
 docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/006_license.sql
 docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/007_full_text.sql
+docker compose exec -T db psql -U app -d hps -v ON_ERROR_STOP=1 < migrations/008_passages.sql
 ```
 
 Set the password before the first start. PostgreSQL only reads it when the data
@@ -145,7 +146,11 @@ If your database is older than these fields, run `npm run backfill` once.
 
 `npm run licenses` looks up the license of each stored paper that has none yet. Then
 `npm run fulltext` stores the full text of the papers under CC BY or CC BY-SA, by section and with the captions of figures
-and tables. Search and chat do not use it yet. Run both again after adding papers.
+and tables. Last, `npm run embed` cuts it into passages and makes their vectors, about 8 per second on an M3 Pro. Run all
+three again after adding papers.
+
+`/search` then also looks in the full text. When a passage fits the query better than the abstract, the result has a
+`passage`: its section, its text, a link to that place on arXiv, and the license. Chat still uses only the abstracts.
 
 `/search` also takes `rerank=true`, and its answer has `strategy` and `reranked`. The
 first reranked search downloads and loads a 1.1 GB model. If that takes too long, the
@@ -180,6 +185,7 @@ papers still come back, with `search_only`. A small model can misread a paper, s
 npm test
 scripts/fetch-data.sh   # SciFact and NFCorpus, into data/
 npm run eval            # the first run needs the ML service
+npm run eval:fulltext   # search with and without the full text. Needs the database and the ML service
 npm run eval:chat       # the chat answers. Needs the database, the ML service and Ollama
 ```
 

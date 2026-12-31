@@ -56,12 +56,13 @@ considered and the trade-off, in the author's words.
 - Chat model: `ollama serve`, once `ollama pull qwen3.5:4b`
 - Chat page (dev): `npm --prefix web run dev`
 - Load data: `npm run load`
-- Licenses of new papers, then their full text: `npm run licenses`, `npm run fulltext` (both write to the database)
+- Licenses of new papers, their full text, then its vectors: `npm run licenses`, `npm run fulltext`, `npm run embed` (all write to the database)
 - After changing `EMBEDDING_MODEL`: `npm run embed`
 - All checks: `harness/gates.sh`
 - Tests: `npm test`
 - Evaluation data: `scripts/fetch-data.sh`
 - Evaluation: `npm run eval` (the first run needs the ML service)
+- Evaluation of the full text search: `npm run eval:fulltext` (needs the database and the ML service)
 - Evaluation of chat answers: `npm run eval:chat` (needs the database, the ML service and Ollama)
  
 ## Open questions

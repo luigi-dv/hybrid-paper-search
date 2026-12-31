@@ -124,3 +124,8 @@ Chosen by the agent, waiting for the author's review:
 | D90 | A search lives in the page address, a question does not | Both in the address | Searches can be shared and gone back to. Questions stay out of addresses and server logs (D78). | `web/src/routes/+page.ts` |
 | D91 | Search starts with Enter, not while typing | Results for every letter | Every search uses the embedding model, and AWS WAF allows 60 per minute | `web/src/routes/+page.svelte` |
 | D92 | Every action is in one command list, with single keys that can be switched off | Keys only | Easy to discover. Single keys can disturb screen readers and voice control (WCAG 2.1.4). | `web/src/routes/+layout.svelte` |
+| D93 | Passages have their own tables | More rows in `chunks` | One chunk is still one paper, so nothing that uses abstracts had to change, and both can be compared | `migrations/008_passages.sql` |
+| D94 | A paper is as near as its nearest text, the abstract or a passage | Add a second score for the full text | Same model, so the numbers can be compared. Added scores push down papers that have no full text. | `src/search/hybrid.ts` |
+| D95 | Only vectors search the passages, not BM25 | Also a word index of the passages | The word index found 1 or 2 more of 27, but needs all passages in memory. Without the ML service, only the abstracts are searched. | `src/search/hybrid.ts` |
+| D96 | Passages of at most 1,200 characters, never across two sections, without overlap | Other sizes; overlap | Every passage has one exact place to cite. Only this size was tried. | `src/ingest/cut.ts` |
+| D97 | Chat keeps using only the abstracts for now | Give it the passages at once | Its answers are checked with their own questions first | `src/chat/find.ts` |
