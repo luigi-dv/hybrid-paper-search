@@ -6,7 +6,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { answer, type ChatEvent } from "@/chat/answer";
 import { findPapers } from "@/chat/find";
 import { CHATS_PER_MINUTE, MAX_QUERY_LENGTH, ML_BREAKER_COOLDOWN_MS, ML_BREAKER_FAILURES } from "@/constants";
-import { CircuitBreaker } from "@/helpers";
+import { CircuitBreaker, serverTiming } from "@/helpers";
 import { type ChatModel, createOllamaModel } from "@/services/chat";
 
 const body = {
@@ -15,8 +15,11 @@ const body = {
     properties: { question: { type: "string", minLength: 1, maxLength: MAX_QUERY_LENGTH, pattern: "\\S" } },
 } as const;
 
+/** What the user waited for, in milliseconds from the start. `firstWordMs` is missing when nothing was written. */
+interface Measured { model: string; searchMs: number; firstWordMs?: number | undefined; ms: number }
+
 /** One server-sent event. JSON has no line breaks, so the data is always one line. */
-const toEvent = ({ type, ...data }: ChatEvent): string => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
+const toEvent = ({ type, ...data }: ChatEvent & Partial<Measured>): string => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
 
 export const chatRoutes = (model: ChatModel = createOllamaModel()): FastifyPluginAsync => async (app) => {
     await app.register(rateLimit, { global: false });
@@ -47,7 +50,7 @@ export const chatRoutes = (model: ChatModel = createOllamaModel()): FastifyPlugi
                     })) {
                         if (event.type === "text") firstWordMs ??= ms();
                         if (event.type === "done") status = event.status;
-                        yield toEvent(event);
+                        yield toEvent(event.type === "done" ? { ...event, model: model.name, searchMs, firstWordMs, ms: ms() } : event);
                     }
                 } finally {
                     // Never the question or the answer: they are private.
@@ -57,6 +60,7 @@ export const chatRoutes = (model: ChatModel = createOllamaModel()): FastifyPlugi
             return reply
                 .type("text/event-stream; charset=utf-8")
                 .header("cache-control", "no-store")
+                .header("server-timing", serverTiming(found.timings))
                 .header("x-accel-buffering", "no") // proxies must not collect the words first
                 .send(Readable.from(events()));
         },

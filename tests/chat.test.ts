@@ -11,7 +11,7 @@ import { CircuitBreaker } from "@/helpers";
 import { type ChatModel, createOllamaModel } from "@/services/chat";
 
 const paper = (arxivId: string) => ({ arxivId, title: arxivId, score: 1, authors: ["N"], publishedDate: "2026-12-30", categories: [] });
-const found = { results: [paper("a"), paper("b")], abstracts: ["Text of a.", "Text of b."] };
+const found = { results: [paper("a"), paper("b")], abstracts: ["Text of a.", "Text of b."], strategy: "hybrid" as const };
 
 /** Writes these pieces. An error in the list is thrown at that point. */
 const says = (...pieces: (string | Error)[]): ChatModel => ({
@@ -69,7 +69,7 @@ test("without the model the sources are still there, and it is not called again 
 });
 
 test("without papers the model is not asked", async () => {
-    const { done, failures } = await run(says(new Error("must not be called")), { papers: { results: [], abstracts: [] } });
+    const { done, failures } = await run(says(new Error("must not be called")), { papers: { results: [], abstracts: [], strategy: "hybrid" } });
     assert.deepEqual([done?.status, failures.length], ["no_answer", 0]);
 });
 

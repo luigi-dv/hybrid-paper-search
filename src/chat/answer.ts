@@ -1,5 +1,5 @@
 import type { CircuitBreaker } from "@/helpers";
-import type { HybridResult } from "@/search/hybrid";
+import type { HybridResponse, HybridResult } from "@/search/hybrid";
 import type { ChatModel } from "@/services/chat";
 
 import { chatMessages, NO_ANSWER } from "./prompt";
@@ -16,7 +16,7 @@ export type ChatStatus = "answered" | "unsourced" | "no_answer" | "search_only" 
 export type Source = Omit<HybridResult, "score"> & { number: number; url: string };
 
 export type ChatEvent =
-    | { type: "sources"; sources: Source[] }
+    | { type: "sources"; sources: Source[]; strategy: HybridResponse["strategy"] }
     | { type: "text"; text: string }
     | { type: "done"; status: ChatStatus; cited: number[] };
 
@@ -24,6 +24,8 @@ export interface Found {
     results: HybridResult[];
     /** The abstract of each result, in the same order. */
     abstracts: string[];
+    /** "bm25" when the ML service did not answer. */
+    strategy: HybridResponse["strategy"];
 }
 
 interface Options {
@@ -51,7 +53,7 @@ function undecided(text: string): number {
 export async function* answer(question: string, found: Found, { model, breaker, signal, onFailure }: Options): AsyncGenerator<ChatEvent> {
     const sources = found.results.map(({ score: _, ...paper }, i) =>
         ({ ...paper, number: i + 1, url: `https://arxiv.org/abs/${paper.arxivId}` }));
-    yield { type: "sources", sources };
+    yield { type: "sources", sources, strategy: found.strategy };
     if (sources.length === 0) return yield { type: "done", status: "no_answer", cited: [] };
 
     let text = "";
