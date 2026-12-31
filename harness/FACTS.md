@@ -255,6 +255,14 @@ Source: `npm run licenses`, then a count in the database.
 - Attention Is All You Need, BERT, DPR and RAG use arXiv's default license, so they keep only their abstract.
 - 12 of the 151 open papers, picked at random, all have a web version on arXiv with sections, figures and captions.
 
+## Full text of the open papers, 2026-12-31
+
+Source: `npm run fulltext`, then counts in the database.
+
+- 145 of the 151 open papers are stored: 4,059 sections and 3,065 captions, about 8 million characters of sections, 8 MB on disk. The other 6 have no web version on arXiv.
+- The reader lost 1,343 of 717,335 words (0.2%), compared with all the text of the same pages outside references, tables, formulas and figures.
+- Half of the sections are shorter than 1,381 characters, 9 of 10 shorter than 4,160. The longest has 67,498, so search must cut them.
+
 ## The page, 2026-12-31
 
 Source: the built page in headless Chrome on the M3 Pro, with the API on the same machine.
