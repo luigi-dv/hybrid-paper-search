@@ -16,7 +16,7 @@
     "lookup": "SERVICE_NAME=hps-lookup tsx --env-file=.env src/lookup.ts",
     "worker": "SERVICE_NAME=hps-worker tsx --env-file=.env src/worker.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test \"tests/**/*.test.ts\"",
+    "test": "ARXIV_DELAY_MS=1 tsx --test \"tests/**/*.test.ts\"",
     "eval": "tsx src/eval/main.ts",
     "eval:chat": "tsx --env-file=.env src/eval/chat.ts"
   },

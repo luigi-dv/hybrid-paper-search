@@ -9,7 +9,6 @@ import type { Queue } from "@/ingest/queue";
 import type { Paper } from "@/types";
 
 process.env.POSTGRES_PASSWORD ??= "unused";
-process.env.ARXIV_DELAY_MS = "1";
 const { buildServer } = await import("@/app");
 const { pool } = await import("@/services/database");
 const { createLogger } = await import("@/services/logger");
