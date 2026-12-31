@@ -92,3 +92,16 @@ export const SERVICE_NAME = process.env.SERVICE_NAME ?? "hps-api";
 // API server
 export const API_HOST = process.env.API_HOST ?? "127.0.0.1";
 export const API_PORT = Number(process.env.API_PORT ?? 3000);
+
+// The monitor: a separate program for this machine only.
+export const MONITOR_PORT = Number(process.env.MONITOR_PORT ?? 3100);
+export const WEB_PORT = Number(process.env.WEB_PORT ?? 5173);
+export const EMULATOR_PORTS = [9297, 9397];
+export const MONITOR_EVERY_MS = 2000;
+// Memory of the containers, queue lengths and table sizes change slowly or cost more to ask.
+export const MONITOR_SLOW_EVERY_MS = 10_000;
+export const MONITOR_WINDOW_MS = 60_000;
+// Shorter than the time between two readings.
+export const MONITOR_TIMEOUT_MS = 1500;
+// An idle worker talks to the database about every 20 seconds.
+export const WORKER_SEEN_MS = 40_000;
