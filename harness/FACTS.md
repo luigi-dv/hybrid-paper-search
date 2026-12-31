@@ -263,6 +263,40 @@ Source: `npm run fulltext`, then counts in the database.
 - The reader lost 1,343 of 717,335 words (0.2%), compared with all the text of the same pages outside references, tables, formulas and figures.
 - Half of the sections are shorter than 1,381 characters, 9 of 10 shorter than 4,160. The longest has 67,498, so search must cut them.
 
+## Search in the full text, 2026-12-31
+
+Source: `npm run eval:fulltext`, on our 305 papers. 145 of them have full text: 13,180 passages, 175 MB of vectors with their index.
+
+| Questions | Abstracts only: first / top 5 | With passages: first / top 5 | Change in MRR@10 (95%) |
+|---|---|---|---|
+| 27 about details in the text, to choose the method | 19 / 24 | 25 / 27 | +0.191 (0.074 to 0.327) |
+| 27 about details in the text, held out | 23 / 25 | 25 / 27 | +0.068 (0.012 to 0.136) |
+| 22 older questions, from abstracts | 22 / 22 | 22 / 22 | 0 |
+| 145 last sentences of abstracts, papers with full text | 133 / 142 | 138 / 143 | +0.021 (0.003 to 0.041) |
+| 160 last sentences of abstracts, papers without | 146 / 154 | 146 / 152 | -0.003 (-0.013 to 0.007) |
+
+- The agent wrote the questions from the passages, and only about papers with full text. Real questions are vaguer, so expect less.
+- Through the API on the held-out 27: first for 25, median 60 ms for the whole request. With reranking first for 26, 0.7 s each.
+- All 114 links to a section in those results point to a place that exists on the page.
+
+## Chat answers from the full text, 2026-12-31
+
+Source: `npm run eval:chat` with `qwen3.5:4b`, 58 questions. New: 24 about facts that are only in a section or a caption,
+written by the agent from the passages. 2 older questions "without an answer" have one in the full text, so they were replaced.
+
+| | 5 abstracts (before) | Nearest text of each of 5 papers | Those and all 5 abstracts | 4 passages and 3 abstracts (now) |
+|---|---|---|---|---|
+| Fact in an abstract: right paper and every fact | 22 of 22 | 19 | 21 | **22** |
+| Fact only in the full text: right paper and every fact | 1 of 24 | 17 | 15 | **23** |
+| Said that the papers do not have the answer | 12 of 12 | 11 | 12 | **12** |
+
+- The last way was chosen on these same questions, so expect a little less on new ones.
+- In all 23, the cited text itself contains the facts.
+- 4 answers had a number that is not in the cited text. Read by the agent: 3 are right conversions (0.33 as 33%), and 1 is in
+  the abstract of the same paper, so the number is right and the citation wrong. None was invented.
+- Still misstated: one answer says that samples are rejected after they pass the checks, but failing them is the reason.
+- Reading takes 18% longer than 5 abstracts (median of 10 questions, 2,154 instead of 1,761 tokens).
+
 ## The page, 2026-12-31
 
 Source: the built page in headless Chrome on the M3 Pro, with the API on the same machine.

@@ -5,13 +5,14 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 
-import { answer, type ChatEvent, citedSources } from "@/chat/answer";
+import { answer, type ChatEvent, type Found, citedSources } from "@/chat/answer";
 import { chatMessages } from "@/chat/prompt";
 import { CircuitBreaker } from "@/helpers";
 import { type ChatModel, createOllamaModel } from "@/services/chat";
 
-const paper = (arxivId: string) => ({ arxivId, title: arxivId, score: 1, authors: ["N"], publishedDate: "2026-12-30", categories: [] });
-const found = { results: [paper("a"), paper("b")], abstracts: ["Text of a.", "Text of b."], strategy: "hybrid" as const };
+const paper = (arxivId: string) => ({ arxivId, title: `Title ${arxivId}`, authors: ["N"], publishedDate: "2026-12-30", categories: [] });
+const passage = { arxivId: "b", label: "Section 4.2", heading: "Results", text: "Text of b.", url: "https://arxiv.org/html/bv1#S4.SS2", license: "CC BY 4.0" };
+const found: Found = { texts: [{ ...paper("a"), text: "Text of a." }, { ...paper("b"), passage, text: passage.text }], strategy: "hybrid" };
 
 /** Writes these pieces. An error in the list is thrown at that point. */
 const says = (...pieces: (string | Error)[]): ChatModel => ({
@@ -37,7 +38,7 @@ test("the sources come first, then the text, then which sources were used", asyn
     const { events, text, done } = await run(says("It is ", "blue [2]", "."));
     assert.equal(events[0]?.type, "sources");
     assert.deepEqual(events[0]?.type === "sources" && events[0].sources.map(({ number, url }) => [number, url]),
-        [[1, "https://arxiv.org/abs/a"], [2, "https://arxiv.org/abs/b"]]);
+        [[1, "https://arxiv.org/abs/a"], [2, "https://arxiv.org/html/bv1#S4.SS2"]]);
     assert.equal(text, "It is blue [2].");
     assert.deepEqual(done, { type: "done", status: "answered", cited: [2] });
 });
@@ -69,13 +70,13 @@ test("without the model the sources are still there, and it is not called again 
 });
 
 test("without papers the model is not asked", async () => {
-    const { done, failures } = await run(says(new Error("must not be called")), { papers: { results: [], abstracts: [], strategy: "hybrid" } });
+    const { done, failures } = await run(says(new Error("must not be called")), { papers: { texts: [], strategy: "hybrid" } });
     assert.deepEqual([done?.status, failures.length], ["no_answer", 0]);
 });
 
-test("the abstracts are numbered like the sources", () => {
-    const [, user] = chatMessages("Why?", found.abstracts);
-    assert.match(user?.content ?? "", /\[1\] Text of a\.\n\n\[2\] Text of b\.\n\nQuestion: Why\?$/);
+test("the texts are numbered like the sources, and a passage says where it is from", () => {
+    const [, user] = chatMessages("Why?", found.texts);
+    assert.match(user?.content ?? "", /\[1\] Text of a\.\n\n\[2\] Section 4\.2, Results, in "Title b":\nText of b\.\n\nQuestion: Why\?$/);
 });
 
 test("Ollama's lines are read whole, and its errors stop the answer", async () => {

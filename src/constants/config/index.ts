@@ -54,6 +54,8 @@ export const PROXY_HOPS = Number(process.env.PROXY_HOPS ?? 0);
 // The best value for bge-small on SciFact train. Harrier does slightly better there with more, but
 // finds fewer papers by a surname and title words. See harness/FACTS.md.
 export const HYBRID_DENSE_WEIGHT = 0.6;
+// The longest passage of a full text, in characters: about 300 tokens, so the model reads all of it.
+export const PASSAGE_LENGTH = 1200;
 // How many documents BM25 and vector search each return before they are merged.
 export const HYBRID_DEPTH = 100;
 // How many of the merged documents the reranker reads.
@@ -61,10 +63,14 @@ export const RERANK_DEPTH = 20;
 // After this the results keep their first order. The first call also loads the model.
 export const RERANK_TIMEOUT_MS = 15_000;
 
-// Chat: the model runs in Ollama. Answers use only this many papers.
+// Chat: the model runs in Ollama. Answers use only the texts found by search.
 export const CHAT_URL = process.env.CHAT_URL ?? "http://localhost:11434";
 export const CHAT_MODEL = process.env.CHAT_MODEL ?? "qwen3.5:4b";
-export const CHAT_SOURCES = 5;
+// The nearest passages, and the abstracts of the best papers: as much to read as 5 abstracts. See harness/FACTS.md.
+export const CHAT_PASSAGES = 4;
+export const CHAT_ABSTRACTS = 3;
+// How many abstracts when there is no passage.
+export const CHAT_ABSTRACTS_ONLY = 5;
 export const CHAT_FIRST_WORD_TIMEOUT_MS = milliseconds("CHAT_FIRST_WORD_TIMEOUT_MS", 30_000);
 export const CHAT_PAUSE_TIMEOUT_MS = 10_000;
 // Questions one address may ask per minute, on each API instance.
