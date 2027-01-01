@@ -45,7 +45,7 @@ Later: `paper:` (needs feature 4) and `type:` for figures, tables or sections.
 
 | Branch | What it adds |
 |---|---|
-| `ui/evidence-formulas` | Formulas drawn instead of `$s_{k}$`, readable by screen readers |
+| `ui/evidence-formulas` (built) | Formulas drawn instead of `$s_{k}$`, readable by screen readers |
 | `ui/evidence-sentence` | The sentence that fits the question best is highlighted in the section |
 | `ui/evidence-cards` | Figures and tables look different from text |
 

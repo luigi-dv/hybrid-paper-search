@@ -325,3 +325,12 @@ Source: the built page in headless Chrome on the M3 Pro, with the API on the sam
 - All scripts together: 50 kB compressed. The one font file for Latin text: 36 kB.
 - axe-core found no violations on the 4 pages and the command list, light and dark. Not tried with a real screen reader.
 - A search took 55 to 145 ms, most of it for the embedding.
+
+## Formulas, 2027-01-01
+
+Source: the newest 600 abstracts of cs.IR, cs.CL and cs.LG from the arXiv API, and both builds of the page in headless Chrome.
+
+- 125 of 600 abstracts and 5 of 600 titles have formulas: 602 in all. Temml 0.14.1 and KaTeX 0.19.7 each fail on 1, the same one: a
+  command that its authors made up (`\dLPD`).
+- Compressed, loaded only when a result has a formula: 59 kB of script for Temml, 76 kB for KaTeX and its fonts on top.
+- Not measured: formulas in the sections of our own papers. Not tried with a real screen reader.
