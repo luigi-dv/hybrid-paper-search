@@ -1,17 +1,40 @@
 <script lang="ts">
+    import { page } from "$app/state";
+
     import type { Paper } from "./api";
     import PassageText from "./PassageText.svelte";
+    import { isAsked, isName, type Kind, shortList, withTag } from "./tags";
 
-    let { paper }: { paper: Paper } = $props();
+    let { paper, filters }: {
+        paper: Paper;
+        /** The tags that this paper was found with. */
+        filters: Record<string, string>;
+    } = $props();
 
-    const authors = $derived(
-        paper.authors.length > 3 ? `${paper.authors[0]} and ${paper.authors.length - 1} others` : paper.authors.join(", "),
-    );
+    let all = $state(false);
+    const short = $derived(shortList(paper.authors, filters));
+    const authors = $derived(all ? paper.authors : short);
+    const others = $derived(paper.authors.length - short.length);
+    // The first category is the main one.
+    const categories = $derived(paper.categories.filter((id, i) => i === 0 || id === filters.category));
+
+    /** The same page with this tag. Papers are shown only in the browser, so there is an address. */
+    const href = (kind: Kind, set: Record<string, string>) => `${page.url.pathname}?${withTag(page.url.searchParams, kind, set)}`;
 </script>
 
 <!-- data-paper: the j and k keys move between these. -->
 <a href="https://arxiv.org/abs/{paper.arxivId}" data-paper>{paper.title}</a>
-<p>{[authors, paper.publishedDate.slice(0, 4), paper.categories[0]].filter(Boolean).join(", ")}</p>
+<!-- A tag changes the results or, in Ask, the next question. Only a click may do that: preloading would search on every hover. -->
+{#snippet tag(kind: Kind, label: string, set: Record<string, string>, asked: boolean)}
+    {#if asked}<strong>{label}</strong>{:else}<a
+        href={href(kind, set)} data-sveltekit-preload-data="false" data-sveltekit-reset={page.url.pathname === "/" ? undefined : "false"}>{label}</a>{/if}
+{/snippet}
+<p>
+    {#each authors as name, i (i)}{i > 0 ? ", " : ""}{#if isName(name)}{@render tag("author", name, { authorName: name }, isAsked(name, filters))}{:else}{name}{/if}{/each}
+    {#if others > 0}
+        <button type="button" aria-expanded={all} onclick={() => (all = !all)}>{all ? "(show fewer)" : `and ${others} ${others === 1 ? "other" : "others"}`}</button>{/if},
+    {paper.publishedDate.slice(0, 4)}{#each categories as id (id)}, {@render tag("topic", id, { category: id }, id === filters.category)}{/each}
+</p>
 {#if paper.passage}
     <div><PassageText passage={paper.passage} /></div>
 {/if}
@@ -30,6 +53,24 @@
     }
     div {
         margin-top: 0.4rem;
+    }
+    p :is(a, button) {
+        padding: 0;
+        font: inherit;
+        color: inherit;
+        text-decoration: underline 1px var(--line);
+        text-underline-offset: 0.2em;
+        background: none;
+        border: 0;
+        cursor: pointer;
+    }
+    p :is(a, button):is(:hover, :focus-visible) {
+        color: var(--link);
+        text-decoration-color: currentcolor;
+    }
+    strong {
+        font-weight: 600;
+        color: var(--ink);
     }
     p {
         margin: 0.15rem 0 0;

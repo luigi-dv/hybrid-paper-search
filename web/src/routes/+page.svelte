@@ -93,7 +93,7 @@
         {/if}
         <ol>
             {#each found.papers as paper (paper.arxivId)}
-                <li><PaperItem {paper} /></li>
+                <li><PaperItem {paper} {filters} /></li>
             {/each}
         </ol>
         {#if found.papers.length === 10 && !value("limit")}

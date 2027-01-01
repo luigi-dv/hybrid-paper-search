@@ -54,7 +54,7 @@
             {#each byPaper(turn.sources) as [first, ...others] (first?.arxivId)}
                 {#if first}
                     <li>
-                        <PaperItem paper={{ ...first, passage: undefined }} />
+                        <PaperItem paper={{ ...first, passage: undefined }} filters={turn.filters} />
                         <ul aria-label="Texts of this paper">
                             {#each [first, ...others] as { number, passage, url } (number)}
                                 <li id="source-{turn.id}-{number}" class={["source", { cited: turn.cited.includes(number) }]}>
