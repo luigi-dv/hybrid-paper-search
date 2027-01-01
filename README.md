@@ -181,6 +181,7 @@ ollama serve                    # in its own terminal
 ollama pull qwen3.5:4b          # once, 4 GB
 npm --prefix web install        # once
 npm --prefix web run dev        # then open http://localhost:5173
+                                # MATH_RENDERER=katex in front draws formulas with KaTeX instead of Temml
 ```
 
 In the search field, `@` or `author:` suggests authors, `topic:` topics, and `year:` takes `2025` or `2024-2026`. A chosen one

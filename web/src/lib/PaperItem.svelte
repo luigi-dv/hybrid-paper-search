@@ -2,6 +2,7 @@
     import { page } from "$app/state";
 
     import type { Paper } from "./api";
+    import MathText from "./MathText.svelte";
     import PassageText from "./PassageText.svelte";
     import { isAsked, isName, type Kind, shortList, withTag } from "./tags";
 
@@ -23,7 +24,7 @@
 </script>
 
 <!-- data-paper: the j and k keys move between these. -->
-<a href="https://arxiv.org/abs/{paper.arxivId}" data-paper>{paper.title}</a>
+<a href="https://arxiv.org/abs/{paper.arxivId}" data-paper><MathText text={paper.title} /></a>
 <!-- A tag changes the results or, in Ask, the next question. Only a click may do that: preloading would search on every hover. -->
 {#snippet tag(kind: Kind, label: string, set: Record<string, string>, asked: boolean)}
     {#if asked}<strong>{label}</strong>{:else}<a
