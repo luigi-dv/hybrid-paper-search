@@ -21,7 +21,7 @@ const plain = (text: string) => text.toLowerCase().replace(/[‑–]/g, "-");
 const numbers = (text: string) => plain(text).replace(/\[[\d,\s]+\]/g, " ").replace(/(\d),(\d{3})/g, "$1$2").match(/\d+(?:\.\d+)?/g) ?? [];
 
 async function ask({ text: question, arxivId, facts = [] }: ChatQuestion) {
-    const found = await findTexts(pool, engine, question, fail);
+    const found = await findTexts(pool, engine, question, {}, fail);
     const start = performance.now();
     let sources: Source[] = [], text = "", firstMs = 0;
     let done: Extract<ChatEvent, { type: "done" }> | undefined;

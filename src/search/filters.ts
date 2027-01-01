@@ -16,6 +16,15 @@ export interface SearchFilters {
     yearTo?: number;
 }
 
+/** What the API accepts for each filter, in an address or in a body. */
+export const filterProperties = {
+    category: { type: "string", pattern: "^[A-Za-z-]+(\\.[A-Za-z-]+)?$", maxLength: 30 },
+    author: { type: "string", pattern: "[\\p{L}\\p{N}]", maxLength: 100 },
+    authorName: { type: "string", pattern: "[\\p{L}\\p{N}]", maxLength: 200 },
+    yearFrom: { type: "integer", minimum: 1900, maximum: 2100 },
+    yearTo: { type: "integer", minimum: 1900, maximum: 2100 },
+} as const;
+
 /** The first five parameters of the filtered queries, or undefined without filters. */
 export function filterParams({ category, author, authorName, yearFrom, yearTo }: SearchFilters, { authors }: PaperIndex): unknown[] | undefined {
     const byName = author !== undefined || authorName !== undefined;
