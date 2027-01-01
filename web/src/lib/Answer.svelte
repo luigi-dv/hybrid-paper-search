@@ -4,11 +4,13 @@
     import PaperItem from "./PaperItem.svelte";
     import PassageText from "./PassageText.svelte";
     import Stages from "./Stages.svelte";
+    import { tagsOf } from "./tags";
     import { answerStages, duration, measuredStages } from "./stages";
 
     let { turn }: { turn: Turn } = $props();
 
     const writing = $derived(turn.status === "writing");
+    const tags = $derived(tagsOf({ get: (name) => turn.filters[name] ?? null }).map(({ label }) => label));
     const parts = $derived(pieces(turn.text.trimEnd(), turn.sources?.length ?? 0));
     const stages = $derived(
         turn.measured ? measuredStages(turn.measured)
@@ -22,7 +24,7 @@
             unsourced: `${by}. It names no source, so check it in the papers before you use it.`,
             no_answer: turn.sources?.length
                 ? "These texts do not answer the question. They may still be worth a look."
-                : "No paper matches this question. Try other words.",
+                : `No paper matches this question. Try other words${tags.length > 0 ? " or fewer tags" : ""}.`,
             search_only: "The model that writes answers is not available. These papers match your question.",
             interrupted: "The answer stopped before the end. Ask again to get all of it.",
             stopped: "You stopped this answer.",
@@ -33,6 +35,11 @@
 
 <article aria-busy={writing}>
     <h2>{turn.question}</h2>
+    {#if tags.length > 0}
+        <p class="note tags">
+            Only in papers tagged {tags.join(", ")}.{#if turn.filters.authorName}{" "}Two people can share one name, because arXiv gives names only.{/if}
+        </p>
+    {/if}
     {#if turn.text}
         <p class="text">{#each parts as part, i (i)}{#if "cite" in part}<a
             class="cite" href="#source-{turn.id}-{part.cite}" aria-label="Source {part.cite}">{part.cite}</a>{:else}{part.text}{/if}{/each}</p>
@@ -98,6 +105,9 @@
     .note {
         margin: 0;
         font-size: 0.9375rem;
+    }
+    .tags {
+        margin-bottom: 0.75rem;
     }
     ul {
         margin: 1.5rem 0 0;

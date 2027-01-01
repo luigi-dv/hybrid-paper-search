@@ -52,6 +52,14 @@ export function withTag(params: Pick<URLSearchParams, "toString">, kind: Kind, s
     return next;
 }
 
+/** The tags of the page address as the API takes them, without the words. */
+export function filtersOf(params: Pick<URLSearchParams, "get">): Record<string, string> {
+    return Object.fromEntries(KINDS.flatMap((kind) => NAMES[kind]).flatMap((name) => {
+        const value = params.get(name)?.trim();
+        return value ? [[name, value]] : [];
+    }));
+}
+
 const FIRST_YEAR = 1900, LAST_YEAR = 2100; // what the API takes
 
 /** Years need no question to the API, and we do not claim that there are papers from them. */

@@ -3,12 +3,11 @@
     import { afterNavigate, goto } from "$app/navigation";
     import { navigating, page } from "$app/state";
 
-    import { FILTERS } from "#lib/api.ts";
     import PaperItem from "#lib/PaperItem.svelte";
-    import SearchField from "#lib/SearchField.svelte";
     import Stages from "#lib/Stages.svelte";
+    import TagField from "#lib/TagField.svelte";
     import { duration, searchStages } from "#lib/stages.ts";
-    import { type Kind, tagsOf, withTag } from "#lib/tags.ts";
+    import { filtersOf, type Kind, tagsOf, withTag } from "#lib/tags.ts";
 
     import type { PageProps } from "./$types";
 
@@ -21,6 +20,7 @@
     const value = (name: string) => params.get(name) ?? "";
     const q = $derived(value("q"));
     const tags = $derived(tagsOf(params));
+    const filters = $derived(filtersOf(params));
     const found = $derived(data.found);
     const searching = $derived(navigating.to?.url.pathname === "/" && navigating.to.url.search !== "");
 
@@ -43,7 +43,7 @@
         return goto(`/?${next}`, { reset: false });
     }
 
-    let field: SearchField;
+    let field: TagField;
     afterNavigate(({ to }) => {
         // Ready to type, but without opening the keyboard of a phone.
         if (!to?.url.search && matchMedia("(pointer: fine)").matches) field.focus();
@@ -61,10 +61,12 @@
     data-sveltekit-reset="false"
     onformdata={({ formData }) => { for (const [name, text] of [...formData]) if (text === "") formData.delete(name); }}
 >
-    <SearchField bind:this={field} {q} {tags} onchange={setTag} />
+    <TagField bind:this={field} text={q} {tags} onchange={setTag}>
+        {#snippet button()}<button>Search</button>{/snippet}
+    </TagField>
     <!-- The tags stay when new words are searched. -->
-    {#each FILTERS.filter((name) => name !== "rerank" && value(name)) as name (name)}
-        <input type="hidden" {name} value={value(name)} />
+    {#each Object.entries(filters) as [name, value] (name)}
+        <input type="hidden" {name} {value} />
     {/each}
     <label class="check"><input name="rerank" type="checkbox" value="true" checked={value("rerank") === "true"} /> Rerank (slower)</label>
 </form>
