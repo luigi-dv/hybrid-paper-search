@@ -160,7 +160,8 @@ curl -s 'localhost:3000/suggest/authors?q=li'            # name and number of pa
 curl -s 'localhost:3000/suggest/categories?q=retrieval'  # also by code: q=cs.IR
 ```
 
-arXiv gives names and not identities, so two people with the same name are one author here.
+arXiv gives names and not identities, so two people with the same name are one author here. With a filter `q` can be left
+out: the answer is then the newest papers first, with the strategy `newest`.
 
 `/search` also takes `rerank=true`, and its answer has `strategy` and `reranked`. The
 first reranked search downloads and loads a 1.1 GB model. If that takes too long, the
@@ -181,6 +182,9 @@ ollama pull qwen3.5:4b          # once, 4 GB
 npm --prefix web install        # once
 npm --prefix web run dev        # then open http://localhost:5173
 ```
+
+In the search field, `@` or `author:` suggests authors, `topic:` topics, and `year:` takes `2025` or `2024-2026`. A chosen one
+becomes a tag that narrows the search and stays in the page address.
 
 The page shows what the API measures: `/search` and `/chat` send the time of each stage in the standard `Server-Timing`
 header, and `/health/parts` says which parts work. ⌘K or Ctrl K lists all commands and their keys.
