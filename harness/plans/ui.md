@@ -34,7 +34,7 @@ Typing `@` or `author:` in the search field suggests names from the database. A 
 | Branch | What it adds |
 |---|---|
 | `ui/tags-api` (built) | Suggestions for authors and categories, with the number of papers. An author tag matches one full name: today "Maria Chen" also finds a paper by Maria Silva and Wei Chen. |
-| `ui/tags-field` | The tags `author:`, `topic:` and `year:` in the search field, by keyboard and screen reader too. They stay in the page address. |
+| `ui/tags-field` (built) | The tags `author:`, `topic:` and `year:` in the search field, by keyboard and screen reader too. They stay in the page address. |
 | `ui/tags-everywhere` | Authors and categories in results add a tag when clicked. The same tags in Ask. |
 
 Checks: suggestions are measured, with 100 ms on this Mac as the goal. No invented names: only what is stored.
