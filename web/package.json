@@ -20,8 +20,10 @@
         "@sveltejs/kit": "^3.2.0",
         "@sveltejs/vite-plugin-svelte": "^7.3.1",
         "@types/node": "^26.6.12",
+        "katex": "^0.19.7",
         "svelte": "^5.57.3",
         "svelte-check": "^4.7.8",
+        "temml": "^0.14.1",
         "typescript": "^6.0.3",
         "vite": "^8.3.8"
     }
