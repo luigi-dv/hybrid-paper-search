@@ -2,6 +2,19 @@
 
 Updated: 2027-01-01
 
+## Continue here
+Stopped on 2027-01-01, with feature 1 of [plans/ui.md](plans/ui.md) (tags) finished.
+
+1. **Author:** review the pull request of `ui/tags-everywhere` and merge it into `release/ui`, with a merge commit. Start with
+   `src/chat/find.ts`, `src/routes/chat.ts`, `web/src/lib/PaperItem.svelte` and `web/src/lib/TagField.svelte`. Decisions D111 to D114.
+2. Then start `ui/evidence-formulas` from `release/ui`: draw formulas instead of `$s_{k}$`, readable by screen readers.
+   Nothing of it is written yet.
+3. `main` has everything up to the monitor. `release/ui` goes into `main` in one pull request when the features are done.
+
+To run it again after a restart, each in its own terminal: `docker compose up -d db`, `ollama serve`,
+`cd ml && uvicorn main:app --port 8001`, `npm run dev`, `npm --prefix web run dev` (http://localhost:5173) and, if wanted,
+`npm run monitor` (http://localhost:3100).
+
 ## Works today
 - PostgreSQL 17 with pgvector (300 papers loaded on 2026-12-30), embedding service, arXiv loader, Docker Compose
 - `GET /search` on those papers, and ingestion through a queue: `npm run queue`, `npm run worker`
@@ -17,7 +30,7 @@ Updated: 2027-01-01
 - JSON logs with one request id across the API and the ML service, `/health/live`, `/health/ready`
 
 - Search in the full text of 145 open papers, checked with `npm run eval:fulltext`. Results show the section that matched.
-- Tags in the search field: `@` or `author:`, `topic:` and `year:`
+- Tags in Search and Ask: `@` or `author:`, `topic:` and `year:`, or a click on an author or topic in a result
 - A page in `web/`: search, ask, add a paper and status, with keys for everything and the real time of each stage
 - Chat with sources: `POST /chat`, from abstracts and sections, each number cites one exact text, answers checked with `npm run eval:chat`
 
@@ -41,18 +54,18 @@ Regions are in the European Union. Interesting conversations are kept privately,
 [plans/conversations.md](plans/conversations.md).
 
 ## Next
-- `ui/tags-api` is merged into `release/ui`. `ui/tags-field` is built. **Author:** review it, then merge it into `release/ui`.
-- After that `ui/tags-everywhere`. The plan: tags and answers that show their evidence, on their own branches, [plans/ui.md](plans/ui.md)
+- The UI, see "Continue here". The plan: tags and answers that show their evidence, on their own branches, [plans/ui.md](plans/ui.md)
 0. Slice 7 of the platform plan: metrics, traces and dashboard. The scale test (slice 6) is postponed.
-1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D110
+1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D114
 2. Check the meaning of chat answers, not only their numbers. Search quality on our own papers is not measured either.
 3. **Author:** keep, replace or remove the reranker. None of six gave a confirmed gain (see `FACTS.md`).
 4. Final evaluation on SciFact test, once, after the review
 5. **Author:** learning log entry
 
 ## Known gaps
+- Answers with tags have no test questions yet. With few papers left, the model can have too little to answer from.
+- The link to Ask in the top menu drops the tags of a search. The key `a` keeps them.
 - The number next to a suggestion counts all papers, not those that the other tags leave. Two tags together can find nothing.
-- A result names only its first author when there are more than 3, so it can hide the one in the tag (`ui/tags-everywhere`)
 - "Lukasz" does not find "Łukasz", nor o for ø or ae for æ: only accents are ignored. A fix also needs `npm run backfill`.
 - New papers have no license until `npm run licenses` runs again. Nothing runs it on AWS yet.
 - A license belongs to the newest version of a paper, so the full text must come from that version too

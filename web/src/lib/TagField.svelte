@@ -1,21 +1,24 @@
 <script lang="ts">
-    import { tick } from "svelte";
+    import { type Snippet, tick } from "svelte";
+    import type { HTMLAttributes } from "svelte/elements";
 
     import { Problem } from "./api";
     import { type Kind, KINDS, type Option, optionsFor, type Tag, type Typing, typingAt, without } from "./tags";
 
-    let { q, tags, onchange }: {
-        q: string;
+    let { text = $bindable(), tags, multiline = false, button, onchange }: {
+        /** Follows the page, and what is typed since. */
+        text: string;
         tags: Tag[];
+        /** For questions: the field grows, and the suggestions open above it. */
+        multiline?: boolean;
+        button: Snippet;
         /** A tag was chosen, or taken away when `set` is missing. `text` is what stays in the field. */
         onchange: (text: string, kind: Kind, set?: Record<string, string>) => unknown;
     } = $props();
 
     const ASK: Record<Kind, string> = { author: "Author", topic: "Topic", year: "Year" };
 
-    let field: HTMLInputElement;
-    /** Follows the address, and what is typed since. */
-    let text = $derived(q);
+    let field = $state() as HTMLInputElement | HTMLTextAreaElement;
     let typing = $state<Typing>();
     let options = $state.raw<Option[]>([]);
     let note = $state("");
@@ -38,7 +41,7 @@
 
     const open = $derived(typing !== undefined && options.length > 0);
 
-    export const focus = () => field.focus();
+    export const focus = (options?: FocusOptions) => field.focus(options);
 
     function close() {
         asked?.abort();
@@ -117,12 +120,21 @@
         const last = tags.at(-1);
         if (event.key === "Backspace" && text === "" && last && !event.repeat) remove(last);
         else if (event.key === "Escape" && typing) close();
-        else if (event.key === "Enter" && typing) void enter();
+        else if (event.key === "Enter" && typing && !event.shiftKey) void enter();
+        else if (event.key === "Enter" && multiline && !event.shiftKey) field.form?.requestSubmit();
         else if (event.key === "ArrowDown" && open) active = (active + 1) % options.length;
         else if (event.key === "ArrowUp" && open) active = (active - 1 + options.length) % options.length;
         else return;
         event.preventDefault();
     }
+
+    const shared = $derived<HTMLAttributes<HTMLElement> & { id: string; maxlength: number; autocomplete: "off"; "data-field": string }>({
+        id: "q", maxlength: 500, autocomplete: "off", "data-field": "",
+        "aria-autocomplete": "list", "aria-controls": "suggestions", "aria-describedby": "tag-note",
+        "aria-activedescendant": open ? `suggestion-${active}` : undefined,
+        onkeydown, oninput: look, onclick: look, onblur: close,
+        onkeyup: (event) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) void look(); },
+    });
 </script>
 
 <div class="tags">
@@ -134,16 +146,18 @@
     {/each}
 </div>
 <div class="field">
-    <!-- Not type="search": there, Escape empties the field in some browsers without telling the page. -->
-    <input
-        id="q" name="q" type="text" required={tags.length === 0} maxlength="500" autocomplete="off" enterkeyhint="search" spellcheck="false"
-        role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls="suggestions"
-        aria-activedescendant={open ? `suggestion-${active}` : undefined} aria-describedby="tag-note"
-        data-field bind:this={field} bind:value={text} {onkeydown} oninput={look} onclick={look} onblur={close}
-        onkeyup={(event) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) void look(); }}
-    />
-    <button>Search</button>
-    <ul id="suggestions" role="listbox" aria-label={typing ? ASK[typing.kind] : "Suggestions"} hidden={!open}>
+    {#if multiline}
+        <!-- A text area may not be a combobox. It says the same with the attributes that it can have. -->
+        <textarea rows="1" {...shared} aria-haspopup="listbox" bind:this={field} bind:value={text}></textarea>
+    {:else}
+        <!-- Not type="search": there, Escape empties the field in some browsers without telling the page. -->
+        <input
+            name="q" type="text" required={tags.length === 0} enterkeyhint="search" spellcheck="false" {...shared}
+            role="combobox" aria-expanded={open} bind:this={field} bind:value={text}
+        />
+    {/if}
+    {@render button()}
+    <ul id="suggestions" role="listbox" class={{ above: multiline }} aria-label={typing ? ASK[typing.kind] : "Suggestions"} hidden={!open}>
         {#each options as { key, label, detail }, i (key)}
             <!-- The keyboard works through the field, as in every combobox. The field must keep the focus. -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -210,6 +224,16 @@
         border: 1px solid var(--line);
         border-radius: 8px;
         box-shadow: 0 0.6rem 1.8rem rgb(0 0 0 / 0.18);
+    }
+    ul.above {
+        top: auto;
+        bottom: calc(100% + 0.35rem);
+    }
+    textarea {
+        field-sizing: content;
+        max-height: 9rem;
+        line-height: 1.4;
+        resize: none;
     }
     li {
         display: flex;

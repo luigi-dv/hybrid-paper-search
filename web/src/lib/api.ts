@@ -71,7 +71,7 @@ export async function call(fetch: Fetch, path: string, init: RequestInit = {}): 
     // The API explains its errors. A proxy in front of it does not.
     const { message } = (await res.json().catch(() => ({}))) as { message?: string };
     // Its message about a year is written for programs: "querystring/yearFrom must be >= 1900".
-    if (message?.startsWith("querystring/year")) throw new Problem(BAD_YEAR);
+    if (/^(querystring|body)\/year/.test(message ?? "")) throw new Problem(BAD_YEAR);
     throw new Problem(message ?? NO_ANSWER);
 }
 

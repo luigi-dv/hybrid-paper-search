@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 
 import { MAX_QUERY_LENGTH, SEARCH_KEYWORD_SQL, searchVectorSql } from "@/constants";
 import { isDatabaseUnavailable, serverTiming, timed, toVectorLiteral } from "@/helpers";
-import type { SearchFilters } from "@/search/filters";
+import { filterProperties, type SearchFilters } from "@/search/filters";
 import { hybridSearch } from "@/search/hybrid";
 import { newestPapers } from "@/search/newest";
 import { activeModel, checkModel, type StoredModel } from "@/services/embedding/models";
@@ -60,11 +60,7 @@ const hybridSchema = {
         properties: {
             ...querystringSchema.properties,
             rerank: { type: "boolean", default: false },
-            category: { type: "string", pattern: "^[A-Za-z-]+(\\.[A-Za-z-]+)?$", maxLength: 30 },
-            author: { type: "string", pattern: "[\\p{L}\\p{N}]", maxLength: 100 },
-            authorName: { type: "string", pattern: "[\\p{L}\\p{N}]", maxLength: 200 },
-            yearFrom: { type: "integer", minimum: 1900, maximum: 2100 },
-            yearTo: { type: "integer", minimum: 1900, maximum: 2100 },
+            ...filterProperties,
         },
     },
     response: {

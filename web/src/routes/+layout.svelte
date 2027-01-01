@@ -7,11 +7,10 @@
     import { goto, snapshot } from "$app/navigation";
     import { page } from "$app/state";
 
-    import { FILTERS } from "#lib/api.ts";
     import favicon from "#lib/assets/favicon.svg";
     import { type Command, createKeyReader } from "#lib/commands.ts";
     import Commands from "#lib/Commands.svelte";
-    import { type Kind, KINDS } from "#lib/tags.ts";
+    import { filtersOf, type Kind, KINDS, NAMES } from "#lib/tags.ts";
     import { Conversation, type SavedTurn, setConversation, Turn } from "#lib/conversation.svelte.ts";
 
     import type { LayoutProps } from "./$types";
@@ -46,6 +45,8 @@
 
     /** The search in the address. The page is built once for everyone, before there is one. */
     const query = $derived(!building && page.url.pathname === "/" ? page.url.searchParams : undefined);
+    /** The tags in the address. Search and Ask have them. */
+    const filters = $derived(!building && ["/", "/ask"].includes(page.url.pathname) ? filtersOf(page.url.searchParams) : {});
     const field = () => document.querySelector<HTMLElement>("[data-field]");
 
     function move(step: 1 | -1) {
@@ -57,24 +58,24 @@
     }
 
     async function change(names: readonly string[], value?: string) {
-        const params = new URLSearchParams(String(query ?? ""));
+        const params = new URLSearchParams(String(page.url.searchParams));
         for (const name of names) params.delete(name);
         if (value) params.set(names[0]!, value);
-        await goto(`/?${params}`, { reset: false });
+        await goto(`${page.url.pathname}?${params}`, { reset: false });
         // The paper that had the focus can move or be gone.
-        if (document.activeElement === document.body) move(1);
+        if (query && document.activeElement === document.body) move(1);
     }
 
     /** The buttons under the search field do the work. */
     async function addTag(kind: Kind) {
-        if (page.url.pathname !== "/") await goto("/");
+        if (!["/", "/ask"].includes(page.url.pathname)) await goto("/");
         document.querySelector<HTMLElement>(`[data-tag=${kind}]`)?.click();
     }
 
-    async function askNow(question: string) {
+    async function askNow(question: string, tags: Record<string, string> = {}) {
         if (conversation.writing) conversation.draft = question;
-        else conversation.ask(question);
-        await goto("/ask");
+        else conversation.ask(tags, question);
+        await goto(`/ask?${new URLSearchParams(tags)}`);
     }
 
     function toggleKeys() {
@@ -89,14 +90,14 @@
         ...KINDS.map((kind) => ({ name: `Narrow down by ${kind}`, keys: `f ${kind[0]}`, run: () => addTag(kind) })),
         ...(query?.get("q")
             ? [
-                { name: "Ask this as a question", keys: "a", run: () => askNow(query.get("q")!) },
+                { name: "Ask this as a question", keys: "a", run: () => askNow(query.get("q")!, filters) },
                 query.get("rerank")
                     ? { name: "Turn reranking off", keys: "r", run: () => change(["rerank"]) }
                     : { name: "Turn reranking on", keys: "r", run: () => change(["rerank"], "true") },
                 { name: "Copy a link to this search", keys: "c", run: () => navigator.clipboard.writeText(page.url.href) },
             ]
             : []),
-        ...(FILTERS.some((name) => query?.get(name)) ? [{ name: "Remove all filters", keys: "x", run: () => change(FILTERS) }] : []),
+        ...(Object.keys(filters).length > 0 ? [{ name: "Remove all tags", keys: "x", run: () => change(Object.values(NAMES).flat()) }] : []),
         ...(conversation.writing ? [{ name: "Stop writing", keys: "s", run: () => conversation.current?.stop() }] : []),
         ...(conversation.turns.length > 0 ? [{ name: "Clear all answers", run: () => conversation.clear() }] : []),
         ...PAGES.map(({ href, name, keys }) => ({ name: `Go to ${name}`, keys, run: () => goto(href) })),

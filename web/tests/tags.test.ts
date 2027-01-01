@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Fetch } from "../src/lib/api.ts";
-import { optionsFor, tagsOf, typingAt, withTag, without, yearOptions } from "../src/lib/tags.ts";
+import { filtersOf, isAsked, isName, optionsFor, shortList, tagsOf, typingAt, withTag, without, yearOptions } from "../src/lib/tags.ts";
 
 test("a tag is found in front of the caret", () => {
     const at = (text: string, caret = text.length) => {
@@ -34,6 +34,21 @@ test("tags live in the address, one of each kind", () => {
     assert.equal(String(withTag(old, "author", { authorName: "Wei Chen" })), "q=a&category=cs.IR&authorName=Wei+Chen");
     assert.equal(String(withTag(old, "topic")), "q=a&author=chen");
     assert.equal(String(old), "q=a&author=chen&limit=50&category=cs.IR");
+});
+
+test("the API gets the tags without empty or unknown parts", () => {
+    assert.deepEqual(filtersOf(new URLSearchParams("q=a&authorName=Wei+Chen&category=&yearFrom=2025&rerank=true&limit=50")), { authorName: "Wei Chen", yearFrom: "2025" });
+});
+
+test("an author with a tag is never hidden behind the others", () => {
+    const authors = ["Ana Sol", "Wei Chen", "Li Moe", "Kurt Godel"];
+    assert.deepEqual(shortList(authors, {}), ["Ana Sol"]);
+    assert.deepEqual(shortList(authors, { authorName: "Kurt Gödel" }), ["Ana Sol", "Kurt Godel"]); // the API finds every spelling
+    assert.deepEqual(shortList(authors, { authorName: "Ana Sol" }), ["Ana Sol"]);
+    assert.deepEqual(shortList(authors, { author: "chen" }), ["Ana Sol", "Wei Chen"]);
+    assert.deepEqual(shortList(authors.slice(0, 3), { authorName: "Li Moe" }), authors.slice(0, 3));
+    assert.equal(isAsked("Wei Ming Chen", { authorName: "Wei Chen" }), false);
+    assert.deepEqual(["李雷", ":"].map(isName), [true, false]);
 });
 
 test("years are offered only when the API takes them", () => {

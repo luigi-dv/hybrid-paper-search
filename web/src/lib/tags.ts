@@ -52,6 +52,32 @@ export function withTag(params: Pick<URLSearchParams, "toString">, kind: Kind, s
     return next;
 }
 
+/** The tags of the page address as the API takes them, without the words. */
+export function filtersOf(params: Pick<URLSearchParams, "get">): Record<string, string> {
+    return Object.fromEntries(KINDS.flatMap((kind) => NAMES[kind]).flatMap((name) => {
+        const value = params.get(name)?.trim();
+        return value ? [[name, value]] : [];
+    }));
+}
+
+/** The words of a name, compared as the API does it: without accents and capitals. */
+const words = (name: string): string[] =>
+    [...new Set(name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])];
+
+/** Some lists of authors contain a lone ":", which nobody can search for. */
+export const isName = (name: string): boolean => words(name).length > 0;
+
+/** Whether the filters ask for this author. */
+export function isAsked(name: string, { author, authorName }: Record<string, string>): boolean {
+    if (!author && !authorName) return false;
+    const own = words(name);
+    return (!authorName || own.join(" ") === words(authorName).join(" ")) && words(author ?? "").every((word) => own.includes(word));
+}
+
+/** At most 3 authors, or the first one. An author that the filters ask for is never left out. */
+export const shortList = (authors: string[], filters: Record<string, string>): string[] =>
+    authors.length <= 3 ? authors : authors.filter((name, i) => i === 0 || isAsked(name, filters));
+
 const FIRST_YEAR = 1900, LAST_YEAR = 2100; // what the API takes
 
 /** Years need no question to the API, and we do not claim that there are papers from them. */

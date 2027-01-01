@@ -3,21 +3,23 @@ import type pg from "pg";
 import { CHAT_ABSTRACTS, CHAT_ABSTRACTS_ONLY, CHAT_PASSAGES } from "@/constants";
 import { timed } from "@/helpers";
 import type { Engine } from "@/plugins/engine";
+import type { SearchFilters } from "@/search/filters";
 import { hybridSearch, selectPassages } from "@/search/hybrid";
 
 import type { Found, FoundText } from "./answer";
 
 /**
  * The texts that an answer may use: the passages nearest to the question, and the abstracts of the best papers.
+ * With filters, only texts of the papers that they allow.
  * The texts of one paper are together, and the best paper is first.
  */
 export async function findTexts(
-    db: pg.Pool, engine: Engine, question: string, onFailure: (err: unknown, message: string) => void,
+    db: pg.Pool, engine: Engine, question: string, filters: SearchFilters, onFailure: (err: unknown, message: string) => void,
 ): Promise<Found & { timings: Record<string, number> }> {
     const stages: Record<string, number> = {};
     const index = await timed(stages, "index", engine.index);
     const { results, passageIds, strategy, timings } = await hybridSearch(db, index, engine.ml, question, {
-        limit: CHAT_ABSTRACTS_ONLY, rerank: false, fullText: true, onFailure,
+        limit: CHAT_ABSTRACTS_ONLY, rerank: false, filters, fullText: true, onFailure,
     });
     const ids = passageIds.slice(0, CHAT_PASSAGES);
     const found = ids.length > 0 ? await timed(stages, "passages", () => selectPassages(db, ids)) : undefined;

@@ -3,7 +3,7 @@ import { createContext } from "svelte";
 import { Problem, type Strategy } from "./api.ts";
 import { ask, type Measured, type Source, type Status } from "./chat.ts";
 
-const FIELDS = ["id", "question", "text", "sources", "strategy", "cited", "status", "problem", "measured"] as const;
+const FIELDS = ["id", "question", "filters", "text", "sources", "strategy", "cited", "status", "problem", "measured"] as const;
 export type SavedTurn = Pick<Turn, (typeof FIELDS)[number]>;
 
 /** One question with its answer. */
@@ -20,14 +20,15 @@ export class Turn {
     clock = $state({ now: 0, sources: 0, firstWord: 0 });
     readonly #stop = new AbortController();
 
-    constructor(readonly id: number, readonly question: string) {}
+    /** `filters` are the tags it was asked with. */
+    constructor(readonly id: number, readonly question: string, readonly filters: Record<string, string> = {}) {}
 
     async run() {
         const start = performance.now();
         const now = () => performance.now() - start;
         const timer = setInterval(() => (this.clock.now = now()), 100);
         try {
-            for await (const event of ask(this.question, this.#stop.signal)) {
+            for await (const event of ask(this.question, this.filters, this.#stop.signal)) {
                 if (event.type === "sources") {
                     this.sources = event.sources;
                     this.strategy = event.strategy;
@@ -64,8 +65,8 @@ export class Turn {
         return Object.fromEntries(FIELDS.map((name) => [name, this[name]])) as unknown as SavedTurn;
     }
 
-    static restore({ id, question, ...rest }: SavedTurn): Turn {
-        const turn = Object.assign(new Turn(id, question), rest);
+    static restore({ id, question, filters, ...rest }: SavedTurn): Turn {
+        const turn = Object.assign(new Turn(id, question, filters), rest);
         // Leaving the page ended it.
         if (turn.status === "writing") turn.status = "interrupted";
         return turn;
@@ -81,9 +82,9 @@ export class Conversation {
     writing = $derived(this.current?.status === "writing");
 
     /** Undefined when there is nothing to ask, or an answer is still being written. */
-    ask(question = this.draft): Turn | undefined {
+    ask(filters: Record<string, string>, question = this.draft): Turn | undefined {
         if (this.writing || !question.trim()) return undefined;
-        const turn = new Turn((this.current?.id ?? 0) + 1, question.trim());
+        const turn = new Turn((this.current?.id ?? 0) + 1, question.trim(), filters);
         this.turns = [...this.turns, turn];
         this.draft = "";
         void turn.run();

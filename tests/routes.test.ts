@@ -12,8 +12,10 @@ import {
 import { findTexts } from "@/chat/find";
 import { nameWords } from "@/helpers";
 import { enginePlugin } from "@/plugins/engine";
+import { chatRoutes } from "@/routes/chat";
 import { searchRoutes } from "@/routes/search";
 import { suggestRoutes } from "@/routes/suggest";
+import type { ChatModel } from "@/services/chat";
 
 const meta = (authors: string[], category: string, year: number) =>
     ({ authors, authorWords: nameWords(authors), categories: [category], publishedDate: `${year}-06-01` });
@@ -63,8 +65,16 @@ async function setup(ml: Record<string, object>) {
         const res = await app.inject(url);
         return { status: res.statusCode, body: res.json(), timing: String(res.headers["server-timing"]) };
     };
-    const find = (question: string) => findTexts(app.db, app.engine, question, () => {});
-    return { db, get, find };
+    const find = (question: string) => findTexts(app.db, app.engine, question, {}, () => {});
+    const model: ChatModel = { name: "fake", check: async () => {}, async *write() { yield "Yes [1]."; } };
+    await app.register(chatRoutes(model), { prefix: "/chat" });
+    /** The papers that an answer may use. */
+    const ask = async (payload: object) => {
+        const res = await app.inject({ method: "POST", url: "/chat", payload });
+        const sources = /^event: sources\ndata: (.*)$/m.exec(res.body)?.[1] ?? '{"sources":[]}';
+        return { status: res.statusCode, papers: (JSON.parse(sources).sources as { arxivId: string }[]).map(({ arxivId }) => arxivId) };
+    };
+    return { db, get, find, ask };
 }
 
 const model1 = { model: "m@1", dimensions: 2 };
@@ -234,6 +244,19 @@ test("filters that make no sense are refused", async () => {
     for (const bad of ["category=cs.IR;drop", "author=...", "yearFrom=abc", "yearTo=99999"]) {
         assert.equal((await get(`/search?q=x&${bad}`)).status, 400, bad);
     }
+});
+
+test("an answer uses only papers that the filters allow", async () => {
+    const { db, ask } = await setup(embedding);
+    const question = "keyword retrieval";
+    assert.deepEqual((await ask({ question })).papers.sort(), ["a", "b", "c"]);
+    db.allowed = ["10"];
+    assert.deepEqual(await ask({ question, authorName: "Kurt Gödel", yearFrom: 2024 }), { status: 200, papers: ["a"] });
+    assert.deepEqual(db.queries.findLast(({ sql }) => sql === FILTERED_CHUNKS_SQL)?.params, [null, ["kurt", "godel"], "2024-01-01", null, ["Kurt Gödel"]]);
+    db.allowed = [];
+    assert.deepEqual(await ask({ question, category: "math.GT" }), { status: 200, papers: [] });
+    for (const bad of [{ category: "cs.IR;drop" }, { authorName: "..." }, { yearTo: 99999 }]) assert.equal((await ask({ question, ...bad })).status, 400);
+    assert.equal((await ask({ category: "cs.IR" })).status, 400); // a tag alone asks nothing
 });
 
 test("vectors of another model version are never compared", async () => {

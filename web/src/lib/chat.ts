@@ -53,8 +53,8 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
     }
 }
 
-export async function* ask(question: string, signal: AbortSignal): AsyncGenerator<ChatEvent> {
-    const res = await call(fetch, "/chat", { ...postJson({ question }), signal });
+export async function* ask(question: string, filters: Record<string, string>, signal: AbortSignal): AsyncGenerator<ChatEvent> {
+    const res = await call(fetch, "/chat", { ...postJson({ ...filters, question }), signal });
     if (res.body) yield* readEvents(res.body);
 }
 

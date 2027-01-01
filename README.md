@@ -184,7 +184,8 @@ npm --prefix web run dev        # then open http://localhost:5173
 ```
 
 In the search field, `@` or `author:` suggests authors, `topic:` topics, and `year:` takes `2025` or `2024-2026`. A chosen one
-becomes a tag that narrows the search and stays in the page address.
+becomes a tag that narrows the search and stays in the page address. A click on an author or topic in a result does the same.
+Ask has the same tags: the answer then uses only papers that they allow.
 
 The page shows what the API measures: `/search` and `/chat` send the time of each stage in the standard `Server-Timing`
 header, and `/health/parts` says which parts work. ⌘K or Ctrl K lists all commands and their keys.
@@ -192,7 +193,7 @@ header, and `/health/parts` says which parts work. ⌘K or Ctrl K lists all comm
 `POST /chat` with `{"question": "..."}` finds the 4 nearest passages and the abstracts of the 3 best papers, then streams the
 events `sources`, `text` and `done`. The answer uses only those texts, and each number in it, like `[2]`, is one of them: an
 abstract or, for example, Section 4.2. If they do not contain it, the status is `no_answer`. Without a chat model the
-papers still come back, with `search_only`. A small model can misread a paper, so check the source.
+papers still come back, with `search_only`. The body takes the same filters as `/search`, such as `"authorName": "Wei Chen"`. A small model can misread a paper, so check the source.
 
 To see which parts are at work, run `npm run monitor` and open http://localhost:3100. It is a separate program for this
 machine only, and asks nothing while its page is closed.
