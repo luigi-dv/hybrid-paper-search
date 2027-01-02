@@ -1,13 +1,15 @@
 <script lang="ts">
     import { page } from "$app/state";
 
-    import type { Paper } from "./api";
+    import type { Paper, Span } from "./api";
     import MathText from "./MathText.svelte";
     import PassageText from "./PassageText.svelte";
     import { isAsked, isName, type Kind, shortList, withTag } from "./tags";
 
-    let { paper, filters }: {
+    let { paper, filters, sentence }: {
         paper: Paper;
+        /** The part of its passage that is closest to the search. */
+        sentence?: Span | undefined;
         /** The tags that this paper was found with. */
         filters: Record<string, string>;
     } = $props();
@@ -35,7 +37,7 @@
     {paper.publishedDate.slice(0, 4)}{#each categories as id (id)}, {@render tag("topic", id, { category: id }, id === filters.category)}{/each}
 </p>
 {#if paper.passage}
-    <div><PassageText passage={paper.passage} /></div>
+    <div><PassageText passage={paper.passage} {sentence} /></div>
 {/if}
 
 <style>

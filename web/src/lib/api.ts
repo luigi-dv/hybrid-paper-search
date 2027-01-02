@@ -16,6 +16,8 @@ export const placeOf = ({ label, heading }: Passage): string =>
     [label, heading.split(" > ").at(-1)].filter(Boolean).join(": ") || "Full text";
 
 export interface Passage {
+    /** Only in search results. */
+    id?: string;
     label: string | null;
     heading: string;
     text: string;
@@ -113,3 +115,15 @@ export async function search(fetch: Fetch, path: string): Promise<Found> {
 }
 
 export const parts = async (fetch: Fetch): Promise<Parts> => (await call(fetch, "/health/parts")).json();
+
+/** Where a sentence starts and ends in the text of its passage. */
+export interface Span { start: number; end: number }
+
+/** The sentence closest to the search in each passage of these papers, by the id of the passage. */
+export async function closestSentences(fetch: Fetch, q: string, papers: Paper[], signal?: AbortSignal): Promise<Map<string, Span>> {
+    const passages = papers.flatMap(({ passage }) => passage?.id ?? []);
+    if (!q || passages.length === 0) return new Map();
+    const res = await call(fetch, "/search/sentences", { ...postJson({ q, passages }), ...(signal && { signal }) });
+    const { sentences } = (await res.json()) as { sentences: (Span & { passage: string })[] };
+    return new Map(sentences.map(({ passage, start, end }) => [passage, { start, end }]));
+}
