@@ -11,7 +11,7 @@ import { pool } from "@/services/database";
 /** What a part said. "off" means that nothing is listening, "problem" that it is there but does not answer as it should. */
 export type Probe<T> = { value: T } | { failed: "off" | "problem" };
 
-export type MlActivity = Record<"query" | "rerank" | "papers", { running: number; waiting: number; finished: number }>;
+export type MlActivity = Record<"query" | "sentences" | "rerank" | "papers", { running: number; waiting: number; finished: number }>;
 
 /** One look at every part, at one moment. */
 export interface Reading {

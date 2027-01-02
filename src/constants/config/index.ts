@@ -62,6 +62,11 @@ export const HYBRID_DEPTH = 100;
 export const RERANK_DEPTH = 20;
 // After this the results keep their first order. The first call also loads the model.
 export const RERANK_TIMEOUT_MS = 15_000;
+// After this no sentence is marked in the results. The first call also loads the model.
+export const SENTENCES_TIMEOUT_MS = 5000;
+// A sentence with a lower score is not marked: in a paper about something else, the best sentence is still a bad one.
+// For ettin-reranker-17m only. See harness/FACTS.md.
+export const SENTENCE_MIN_SCORE = 8;
 
 // Chat: the model runs in Ollama. Answers use only the texts found by search.
 export const CHAT_URL = process.env.CHAT_URL ?? "http://localhost:11434";
