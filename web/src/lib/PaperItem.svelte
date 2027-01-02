@@ -31,9 +31,7 @@
         href={href(kind, set)} data-sveltekit-preload-data="false" data-sveltekit-reset={page.url.pathname === "/" ? undefined : "false"}>{label}</a>{/if}
 {/snippet}
 <p>
-    {#each authors as name, i (i)}{i > 0 ? ", " : ""}{#if isName(name)}{@render tag("author", name, { authorName: name }, isAsked(name, filters))}{:else}{name}{/if}{/each}
-    {#if others > 0}
-        <button type="button" aria-expanded={all} onclick={() => (all = !all)}>{all ? "(show fewer)" : `and ${others} ${others === 1 ? "other" : "others"}`}</button>{/if},
+    {#each authors as name, i (i)}{i > 0 ? ", " : ""}{#if isName(name)}{@render tag("author", name, { authorName: name }, isAsked(name, filters))}{:else}{name}{/if}{/each}{#if others > 0}{" "}<button type="button" aria-expanded={all} onclick={() => (all = !all)}>{all ? "(show fewer)" : `and ${others} ${others === 1 ? "other" : "others"}`}</button>{/if},
     {paper.publishedDate.slice(0, 4)}{#each categories as id (id)}, {@render tag("topic", id, { category: id }, id === filters.category)}{/each}
 </p>
 {#if paper.passage}
