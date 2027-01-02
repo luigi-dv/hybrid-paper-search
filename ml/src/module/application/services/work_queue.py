@@ -17,8 +17,9 @@ class Kind(IntEnum):
     """What the model is asked to do. The lowest number goes first."""
 
     QUERY = 0  # a user waits for it, and it takes milliseconds
-    RERANK = 1  # a user waits for it, but it is optional and slow
-    PAPERS = 2  # nobody waits for it
+    SENTENCES = 1  # a user may look for it, and it takes a fraction of a second
+    RERANK = 2  # a user waits for it, but it is optional and slow
+    PAPERS = 3  # nobody waits for it
 
 
 class QueueFull(Exception):
@@ -91,7 +92,7 @@ class WorkQueue:
     def _has_slot(self, kind: Kind) -> bool:
         if sum(self._running.values()) >= self._slots:
             return False
-        slow = self._running[Kind.RERANK] + self._running[Kind.PAPERS]
+        slow = sum(self._running.values()) - self._running[Kind.QUERY]
         return kind is Kind.QUERY or slow < self._slots - 1
 
     def _finish(self, kind: Kind) -> None:

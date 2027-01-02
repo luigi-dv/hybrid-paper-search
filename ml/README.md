@@ -32,6 +32,7 @@ Interactive API docs: http://localhost:8001/docs
 |--------|-----------------|------------------------------------------------------|
 | POST   | `/embed`        | Embed a list of texts                                |
 | POST   | `/rerank`       | Score how relevant texts are to a query              |
+| POST   | `/sentences`    | Score how close sentences are to a query, fast       |
 | GET    | `/health/live`  | The process is up                                    |
 | GET    | `/health/ready` | The model is loaded; returns its name                |
 | GET    | `/`             | Simple alive message                                 |
@@ -76,6 +77,12 @@ Response: `{ "scores": [0.01, 0.47] }`, one score per text in the same order. Hi
 
 The model (`BAAI/bge-reranker-base`, about 1.1 GB) is downloaded and loaded on the
 first call, so that call is slow.
+
+### POST /sentences
+
+Request: `{ "query": "...", "sentences": ["...", "..."] }`, with 1 to 300 sentences.
+Response: `{ "scores": [1.5, 9.4] }`, like `/rerank`, from a small and fast model (`cross-encoder/ettin-reranker-17m-v1`, 68 MB).
+It is also downloaded and loaded on the first call.
 
 ### When it is busy
 

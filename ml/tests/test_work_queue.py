@@ -145,6 +145,7 @@ class StatusTest(unittest.TestCase):
         self.assertEqual(self.status(QueueFull(), "/embed", query), (429, Kind.QUERY))
         self.assertEqual(self.status(WaitedTooLong(), "/embed", query), (503, Kind.QUERY))
         self.assertEqual(self.status(QueueFull(), "/rerank", {"query": "q", "texts": ["a"]}), (429, Kind.RERANK))
+        self.assertEqual(self.status(QueueFull(), "/sentences", {"query": "q", "sentences": ["a"]}), (429, Kind.SENTENCES))
 
     def test_only_a_single_query_goes_first(self):
         for body in ({"texts": ["a"]}, {"texts": ["a", "b"], "is_query": True}):
