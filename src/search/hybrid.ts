@@ -32,7 +32,7 @@ export interface HybridOptions {
 
 export type HybridResult = SearchResult & Pick<IndexedChunk, "authors" | "publishedDate" | "categories"> & {
     /** Only when a part of the full text is nearer to the query than the abstract. */
-    passage?: Passage;
+    passage?: Passage & { id: string };
 };
 
 export interface HybridResponse {
@@ -94,7 +94,11 @@ export async function hybridSearch(
     const wanted = [...named, ...hits.slice(0, rerank ? Math.max(RERANK_DEPTH, limit) : limit).map(({ doc }) => doc)]
         .flatMap((doc) => passageOf.get(doc) ?? []);
     const passages = wanted.length === 0 ? undefined : await timed(timings, "passages", () => selectPassages(db, wanted));
-    const passageFor = (doc: number) => passages?.get(passageOf.get(doc) ?? "");
+    const passageFor = (doc: number) => {
+        const id = passageOf.get(doc);
+        const passage = id === undefined ? undefined : passages?.get(id);
+        return id !== undefined && passage ? { id, ...passage } : undefined;
+    };
 
     let reranked = false;
     if (rerank && hits.length > 0) {

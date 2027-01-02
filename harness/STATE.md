@@ -1,15 +1,15 @@
 # State
 
-Updated: 2027-01-01
+Updated: 2027-01-02
 
 ## Continue here
 Feature 1 of [plans/ui.md](plans/ui.md) (tags) is finished. Feature 2 (evidence in results) has started.
 
 1. `ui/tags-everywhere` is merged into `release/ui` (pull request #7). Decisions D111 to D114 still need the author's review.
-2. **Author:** review the pull request of `ui/evidence-formulas` and merge it into `release/ui`. Start with `web/src/lib/math/pieces.ts` and
-   `web/src/lib/MathText.svelte`. Decisions D115 and D116. Then `ui/evidence-sentence`.
-   Open questions for the author: why Temml is the default, in their own words (for D115), and whether a setting for who runs
-   the project is enough or each reader needs a switch on the page (D116).
+2. `ui/evidence-formulas` is merged into `release/ui` (pull request #8). **Author:** review the pull request of `ui/evidence-sentence` and
+   merge it into `release/ui`. Start with `src/search/sentences.ts` and `src/routes/sentences.ts`. Decisions D117 to D122.
+   **Important, next:** good marks for very short searches, its own card: [plans/short-searches.md](plans/short-searches.md).
+   Then `ui/evidence-cards`. Postponed questions and topics to learn are in [LEARN.md](LEARN.md).
 3. `main` has everything up to the monitor. `release/ui` goes into `main` in one pull request when the features are done.
 
 To run it again after a restart, each in its own terminal: `docker compose up -d db`, `ollama serve`,
@@ -33,6 +33,7 @@ To run it again after a restart, each in its own terminal: `docker compose up -d
 - Search in the full text of 145 open papers, checked with `npm run eval:fulltext`. Results show the section that matched.
 - Tags in Search and Ask: `@` or `author:`, `topic:` and `year:`, or a click on an author or topic in a result
 - Formulas in titles and sections are drawn, with Temml or KaTeX (`MATH_RENDERER`)
+- The sentence closest to the search is marked in results: `POST /search/sentences`
 - A page in `web/`: search, ask, add a paper and status, with keys for everything and the real time of each stage
 - Chat with sources: `POST /chat`, from abstracts and sections, each number cites one exact text, answers checked with `npm run eval:chat`
 
@@ -58,7 +59,7 @@ Regions are in the European Union. Interesting conversations are kept privately,
 ## Next
 - The UI, see "Continue here". The plan: tags and answers that show their evidence, on their own branches, [plans/ui.md](plans/ui.md)
 0. Slice 7 of the platform plan: metrics, traces and dashboard. The scale test (slice 6) is postponed.
-1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D116
+1. **Author:** review the code and the decisions D26 to D30, D36 to D38 and D44 to D54 and D56 to D59 and D62 to D64 and D66 to D68 and D70 to D122
 2. Check the meaning of chat answers, not only their numbers. Search quality on our own papers is not measured either.
 3. **Author:** keep, replace or remove the reranker. None of six gave a confirmed gain (see `FACTS.md`).
 4. Final evaluation on SciFact test, once, after the review
@@ -73,6 +74,9 @@ Regions are in the European Union. Interesting conversations are kept privately,
 - A license belongs to the newest version of a paper, so the full text must come from that version too
 - Chat answers can cite the right paper and still misstate it, and `npm run eval:chat` does not see that (`FACTS.md`)
 - The chat runs on a laptop only: no Bedrock, not in Docker Compose, and the page is not in the AWS stacks
+- The marked sentence helps with questions, and less with searches of one to three words: some of those marks say little ([card](plans/short-searches.md))
+- The firewall rules are checked in the template only, never with real traffic
+- The sentence model is downloaded on first use, also in Docker, and that first search shows no mark if it takes over 5 s
 - A formula that the renderer cannot read, or that was cut in half, appears as LaTeX source
 - Formulas were not tried with a real screen reader, nor on the sections of our own papers
 - The chat has no memory: a follow-up question must be complete by itself

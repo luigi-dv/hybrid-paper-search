@@ -36,10 +36,14 @@ class ServiceConfig(BaseSettings):
     # Models that are already here, each in a folder with its name. Others are downloaded from Hugging Face.
     EMBEDDING_MODELS_DIR: str = "/models"
     RERANKER_MODEL_NAME: str = "BAAI/bge-reranker-base"
+    # Finds the sentence closest to a search. Measured in harness/FACTS.md.
+    SENTENCE_MODEL_NAME: str = "cross-encoder/ettin-reranker-17m-v1"
+    SENTENCE_MODEL_REVISION: str = "9e4aa35321a6dd1a43ca313f500c4b4f7cfb5cc6"
 
     # QUEUE: how much runs at once, and how much may wait. See work_queue.py.
     WORK_SLOTS: int = Field(default=2, ge=2)
     MAX_WAITING_QUERIES: int = Field(default=16, ge=0)
+    MAX_WAITING_SENTENCES: int = Field(default=8, ge=0)
     MAX_WAITING_RERANKS: int = Field(default=2, ge=0)
 
     @field_validator("EMBEDDING_MODEL")

@@ -1,13 +1,15 @@
 <script lang="ts">
     import { page } from "$app/state";
 
-    import type { Paper } from "./api";
+    import type { Paper, Span } from "./api";
     import MathText from "./MathText.svelte";
     import PassageText from "./PassageText.svelte";
     import { isAsked, isName, type Kind, shortList, withTag } from "./tags";
 
-    let { paper, filters }: {
+    let { paper, filters, sentence }: {
         paper: Paper;
+        /** The part of its passage that is closest to the search. */
+        sentence?: Span | undefined;
         /** The tags that this paper was found with. */
         filters: Record<string, string>;
     } = $props();
@@ -31,13 +33,11 @@
         href={href(kind, set)} data-sveltekit-preload-data="false" data-sveltekit-reset={page.url.pathname === "/" ? undefined : "false"}>{label}</a>{/if}
 {/snippet}
 <p>
-    {#each authors as name, i (i)}{i > 0 ? ", " : ""}{#if isName(name)}{@render tag("author", name, { authorName: name }, isAsked(name, filters))}{:else}{name}{/if}{/each}
-    {#if others > 0}
-        <button type="button" aria-expanded={all} onclick={() => (all = !all)}>{all ? "(show fewer)" : `and ${others} ${others === 1 ? "other" : "others"}`}</button>{/if},
+    {#each authors as name, i (i)}{i > 0 ? ", " : ""}{#if isName(name)}{@render tag("author", name, { authorName: name }, isAsked(name, filters))}{:else}{name}{/if}{/each}{#if others > 0}{" "}<button type="button" aria-expanded={all} onclick={() => (all = !all)}>{all ? "(show fewer)" : `and ${others} ${others === 1 ? "other" : "others"}`}</button>{/if},
     {paper.publishedDate.slice(0, 4)}{#each categories as id (id)}, {@render tag("topic", id, { category: id }, id === filters.category)}{/each}
 </p>
 {#if paper.passage}
-    <div><PassageText passage={paper.passage} /></div>
+    <div><PassageText passage={paper.passage} {sentence} /></div>
 {/if}
 
 <style>

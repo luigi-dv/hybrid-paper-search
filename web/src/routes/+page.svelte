@@ -3,6 +3,7 @@
     import { afterNavigate, goto } from "$app/navigation";
     import { navigating, page } from "$app/state";
 
+    import { closestSentences, type Span } from "#lib/api.ts";
     import PaperItem from "#lib/PaperItem.svelte";
     import Stages from "#lib/Stages.svelte";
     import TagField from "#lib/TagField.svelte";
@@ -42,6 +43,17 @@
         else next.delete("q");
         return goto(`/?${next}`, { reset: false });
     }
+
+    // After the results, which never wait for this. Without an answer nothing is marked.
+    let sentences = $state.raw(new Map<string, Span>());
+    $effect(() => {
+        sentences = new Map();
+        if (!found) return;
+        const leaving = new AbortController();
+        closestSentences(fetch, q.trim(), found.papers, leaving.signal)
+            .then((closest) => { if (!leaving.signal.aborted) sentences = closest; }, () => {});
+        return () => leaving.abort();
+    });
 
     let field: TagField;
     afterNavigate(({ to }) => {
@@ -91,9 +103,13 @@
         {#if found.papers.length === 0}
             <p class="note">{q ? "Try other words" : "Try another tag"}{q && tags.length > 0 ? " or fewer tags" : ""}, or <a href="/add">add the paper you miss</a>.</p>
         {/if}
+        {#if q && found.papers.some(({ passage }) => passage)}
+            <!-- Keeps its place while nothing is marked, so that the results do not jump. -->
+            <p class={["note", { waiting: sentences.size === 0 }]}>Marked: the sentence closest to your search. It is often, but not always, the one you need.</p>
+        {/if}
         <ol>
             {#each found.papers as paper (paper.arxivId)}
-                <li><PaperItem {paper} {filters} /></li>
+                <li><PaperItem {paper} {filters} sentence={sentences.get(paper.passage?.id ?? "")} /></li>
             {/each}
         </ol>
         {#if found.papers.length === 10 && !value("limit")}
@@ -137,6 +153,9 @@
     }
     li + li {
         margin-top: 1.25rem;
+    }
+    .waiting {
+        visibility: hidden;
     }
     .examples {
         margin-top: 0;

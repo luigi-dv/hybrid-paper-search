@@ -5,7 +5,7 @@ import {
 } from "@/constants";
 import { CircuitBreaker } from "@/helpers";
 import { embed } from "@/services/embedding";
-import { rerankScores } from "@/services/reranker";
+import { rerankScores, sentenceScores } from "@/services/reranker";
 
 import { MlStatusError } from "./postMl";
 
@@ -13,10 +13,12 @@ import { MlStatusError } from "./postMl";
 export interface MlClient {
     embedQuery: (text: string) => Promise<{ model: string; vector: number[] }>;
     rerank: (query: string, texts: string[]) => Promise<number[]>;
+    /** How close each sentence is to the query. */
+    sentences: (query: string, sentences: string[]) => Promise<number[]>;
 }
 
 export function createMlClient(): MlClient {
-    // Two breakers: a slow reranker must not switch off the embeddings.
+    // One breaker each: a slow reranker must not switch off the embeddings.
     const breaker = () =>
         new CircuitBreaker({
             failures: ML_BREAKER_FAILURES,
@@ -26,6 +28,7 @@ export function createMlClient(): MlClient {
         });
     const embedding = breaker();
     const reranking = breaker();
+    const choosing = breaker();
 
     return {
         embedQuery: (text) =>
@@ -35,5 +38,6 @@ export function createMlClient(): MlClient {
                 return { model, vector };
             }),
         rerank: (query, texts) => reranking.run(() => rerankScores(query, texts)),
+        sentences: (query, sentences) => choosing.run(() => sentenceScores(query, sentences)),
     };
 }

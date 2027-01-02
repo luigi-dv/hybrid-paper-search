@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { call, type Fetch, Problem, readTimings, search, searchPath } from "../src/lib/api.ts";
+import { call, closestSentences, type Fetch, type Paper, Problem, readTimings, search, searchPath } from "../src/lib/api.ts";
 import { type Command, createKeyReader, matching } from "../src/lib/commands.ts";
 import { answerStages, duration, searchStages } from "../src/lib/stages.ts";
 
@@ -53,4 +53,17 @@ test("commands are found by any of their words, and by one or two keys", () => {
     assert.deepEqual(press(["g", 0], ["s", 300]), [undefined, "Search papers"]);
     assert.deepEqual(press(["g", 0], ["s", 5000]), [undefined, "Stop writing"]);
     assert.deepEqual(press(["g", 0], ["x", 100], ["s", 200]), [undefined, undefined, "Stop writing"]);
+});
+
+test("the closest sentences are asked for by passage, and only when there are some", async () => {
+    const paper = (passage?: object) => ({ arxivId: "1", passage }) as unknown as Paper;
+    let sent: unknown;
+    const fetch: Fetch = async (_, init) => {
+        sent = JSON.parse(String(init?.body));
+        return new Response('{"sentences":[{"passage":"7","start":3,"end":9}]}');
+    };
+    assert.deepEqual([...await closestSentences(fetch, "a", [paper({ id: "7" }), paper(), paper({ id: "8" })])], [["7", { start: 3, end: 9 }]]);
+    assert.deepEqual(sent, { q: "a", passages: ["7", "8"] });
+    const never: Fetch = async () => assert.fail("asked");
+    assert.equal((await closestSentences(never, "a", [paper()])).size + (await closestSentences(never, "", [paper({ id: "7" })])).size, 0);
 });

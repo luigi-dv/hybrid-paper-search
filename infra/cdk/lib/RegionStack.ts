@@ -15,7 +15,7 @@ import { CfnSubscription, Topic } from "aws-cdk-lib/aws-sns";
 import { Queue, QueueEncryption } from "aws-cdk-lib/aws-sqs";
 import { CfnWebACL, CfnWebACLAssociation } from "aws-cdk-lib/aws-wafv2";
 import type { Construct } from "constructs";
-import { NEW_PAPERS_TOPIC, PAPERS_QUEUE, REGIONS, REQUESTS_PER_MINUTE, RERANKS_PER_MINUTE, SUGGESTIONS_PER_MINUTE, ZONES } from "./config";
+import { NEW_PAPERS_TOPIC, PAPERS_QUEUE, REGIONS, REQUESTS_PER_MINUTE, RERANKS_PER_MINUTE, SENTENCES_PER_MINUTE, SUGGESTIONS_PER_MINUTE, ZONES } from "./config";
 import type { AppContainer, AppImages } from "./images";
 
 const API_PORT = 3000;
@@ -180,14 +180,14 @@ export class RegionStack extends Stack {
             visibilityConfig: visibility(name),
         });
 
-        const suggestions: CfnWebACL.StatementProperty = {
+        // The path as it was sent. Written in another way, such as /%73uggest/, it falls under the general limit.
+        const path = (positionalConstraint: "STARTS_WITH" | "EXACTLY", searchString: string): CfnWebACL.StatementProperty => ({
             byteMatchStatement: {
-                fieldToMatch: { uriPath: {} },
-                positionalConstraint: "STARTS_WITH",
-                searchString: "/suggest/",
-                textTransformations: [{ priority: 0, type: "NONE" }],
+                fieldToMatch: { uriPath: {} }, positionalConstraint, searchString, textTransformations: [{ priority: 0, type: "NONE" }],
             },
-        };
+        });
+        const suggestions = path("STARTS_WITH", "/suggest/");
+        const sentences = path("EXACTLY", "/search/sentences");
 
         const firewall = new CfnWebACL(this, "Firewall", {
             scope: "REGIONAL",
@@ -201,9 +201,10 @@ export class RegionStack extends Stack {
                         textTransformations: [{ priority: 0, type: "URL_DECODE" }],
                     },
                 }),
-                // Counted apart, so that typing a name does not use up the searches.
-                limit("Requests", 1, REQUESTS_PER_MINUTE, { notStatement: { statement: suggestions } }),
+                // Counted apart: the page sends these by itself, and they must not use up the searches.
+                limit("Requests", 1, REQUESTS_PER_MINUTE, { notStatement: { statement: { orStatement: { statements: [suggestions, sentences] } } } }),
                 limit("Suggestions", 2, SUGGESTIONS_PER_MINUTE, suggestions),
+                limit("Sentences", 3, SENTENCES_PER_MINUTE, sentences),
             ],
             visibilityConfig: visibility("Firewall"),
         });

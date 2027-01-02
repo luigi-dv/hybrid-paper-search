@@ -66,7 +66,7 @@ const reading = (at: number, more: Partial<Reading> = {}, activity: Partial<Acti
     at,
     web: { value: 1 },
     api: { value: { startedAt: "a", memoryMb: 100, routes: {}, stages: {}, ...activity } },
-    ml: { value: { query: idle, rerank: idle, papers: idle } },
+    ml: { value: { query: idle, sentences: idle, rerank: idle, papers: idle } },
     chat: { value: [] },
     database: { value: { connections: 1, busy: 0, programs: [] } },
     emulators: [{ value: 1 }, { value: 1 }],
@@ -79,7 +79,7 @@ const states = (view: ReturnType<typeof describe>) => Object.fromEntries(view.pa
 
 test("only what was used since the last reading is working", () => {
     const old = reading(1000, {}, { routes: { "/search": count(5, 500) }, stages: { embed: { finished: 5, ms: 300 } } });
-    const now = reading(3000, { ml: { value: { query: { ...idle, finished: 2 }, rerank: idle, papers: idle } } },
+    const now = reading(3000, { ml: { value: { query: { ...idle, finished: 2 }, sentences: idle, rerank: idle, papers: idle } } },
         { routes: { "/search": count(7, 640) }, stages: { embed: { finished: 7, ms: 420 } } });
     const view = describe([old, now]);
     assert.deepEqual(states(view), { web: "ready", api: "working", database: "ready", ml: "working", chat: "ready", queue: "off", workers: "off", aws: "ready" });

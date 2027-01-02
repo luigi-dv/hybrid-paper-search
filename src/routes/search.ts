@@ -82,6 +82,8 @@ const hybridSchema = {
                             passage: {
                                 type: "object",
                                 properties: {
+                                    // For POST /search/sentences
+                                    id: { type: "string" },
                                     label: { type: ["string", "null"] },
                                     heading: { type: "string" },
                                     text: { type: "string" },

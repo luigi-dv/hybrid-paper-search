@@ -26,6 +26,7 @@ class Container:
     embedding_model: EmbeddingModel
     embedding_service: EmbeddingService
     reranker_model: RerankerModel
+    sentence_model: RerankerModel
     work_queue: WorkQueue
 
     @staticmethod
@@ -37,14 +38,16 @@ class Container:
             embedding_model=model,
             embedding_service=EmbeddingService(model),
             reranker_model=CrossEncoderModel(settings.RERANKER_MODEL_NAME),
+            sentence_model=CrossEncoderModel(settings.SENTENCE_MODEL_NAME, settings.SENTENCE_MODEL_REVISION),
             work_queue=WorkQueue(
                 slots=settings.WORK_SLOTS,
                 max_waiting={
                     Kind.QUERY: settings.MAX_WAITING_QUERIES,
+                    Kind.SENTENCES: settings.MAX_WAITING_SENTENCES,
                     Kind.RERANK: settings.MAX_WAITING_RERANKS,
                     Kind.PAPERS: 8,
                 },
-                # Shorter than the API waits (1 s, 15 s and 60 s), or we work on answers nobody reads.
-                max_wait={Kind.QUERY: 0.7, Kind.RERANK: 10, Kind.PAPERS: 50},
+                # Shorter than the API waits (1 s, 5 s, 15 s and 60 s), or we work on answers nobody reads.
+                max_wait={Kind.QUERY: 0.7, Kind.SENTENCES: 2, Kind.RERANK: 10, Kind.PAPERS: 50},
             ),
         )

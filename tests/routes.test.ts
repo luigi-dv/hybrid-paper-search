@@ -14,6 +14,7 @@ import { nameWords } from "@/helpers";
 import { enginePlugin } from "@/plugins/engine";
 import { chatRoutes } from "@/routes/chat";
 import { searchRoutes } from "@/routes/search";
+import { sentencesRoutes } from "@/routes/sentences";
 import { suggestRoutes } from "@/routes/suggest";
 import type { ChatModel } from "@/services/chat";
 
@@ -31,7 +32,7 @@ afterEach(() => mock.restoreAll());
 async function setup(ml: Record<string, object>) {
     const db = {
         version: "3:12", chunks, builds: 0, allowed: [] as string[],
-        active: "m@1", passages: [] as { passageId: string; chunkId: string; score: number }[], queries: [] as { sql: string; params: unknown[] }[],
+        active: "m@1", texts: {} as Record<string, string>, passages: [] as { passageId: string; chunkId: string; score: number }[], queries: [] as { sql: string; params: unknown[] }[],
     };
     const query = async (sql: string, params: unknown[] = []) => {
         db.queries.push({ sql, params });
@@ -44,7 +45,7 @@ async function setup(ml: Record<string, object>) {
         }
         if (sql === nearestPassagesSql(model1) || sql === nearestPassagesSql(model1, true)) return { rows: db.passages };
         if (sql === SELECT_PASSAGES_SQL) {
-            return { rows: (params[0] as string[]).map((passageId) => ({ passageId, arxivId: db.passages.find((p) => p.passageId === passageId)?.chunkId === "11" ? "b" : "c", label: "Section 2", heading: "Results", text: `text ${passageId}`, url: "https://arxiv.org/html/av1#S2", license: "CC BY 4.0" })) };
+            return { rows: (params[0] as string[]).map((passageId) => ({ passageId, arxivId: db.passages.find((p) => p.passageId === passageId)?.chunkId === "11" ? "b" : "c", label: "Section 2", heading: "Results", text: db.texts[passageId] ?? `text ${passageId}`, url: "https://arxiv.org/html/av1#S2", license: "CC BY 4.0" })) };
         }
         // Vector search prefers c, and also finds a chunk the index does not know.
         const rows = [["12", 0.9], ["99", 0.8], ["10", 0.5]].map(([chunkId, score]) => ({ chunkId, score }));
@@ -60,6 +61,7 @@ async function setup(ml: Record<string, object>) {
     app.decorate("db", { query, connect: async () => ({ query, release() {} }) } as unknown as pg.Pool);
     await app.register(enginePlugin);
     await app.register(searchRoutes, { prefix: "/search" });
+    await app.register(sentencesRoutes, { prefix: "/search" });
     await app.register(suggestRoutes, { prefix: "/suggest" });
     const get = async (url: string) => {
         const res = await app.inject(url);
@@ -74,7 +76,11 @@ async function setup(ml: Record<string, object>) {
         const sources = /^event: sources\ndata: (.*)$/m.exec(res.body)?.[1] ?? '{"sources":[]}';
         return { status: res.statusCode, papers: (JSON.parse(sources).sources as { arxivId: string }[]).map(({ arxivId }) => arxivId) };
     };
-    return { db, get, find, ask };
+    const closest = async (payload: object) => {
+        const res = await app.inject({ method: "POST", url: "/search/sentences", payload });
+        return { status: res.statusCode, body: res.json() };
+    };
+    return { db, get, find, ask, closest };
 }
 
 const model1 = { model: "m@1", dimensions: 2 };
@@ -282,7 +288,7 @@ test("a paper is found by its full text, and says where", async () => {
     const { body, timing } = await get("/search?q=keyword%20retrieval");
     assert.deepEqual(ids(body), ["b", "c", "a"]);
     assert.deepEqual(body.results.map((r: { passage?: object }) => r.passage), [
-        { label: "Section 2", heading: "Results", text: "text 7", url: "https://arxiv.org/html/av1#S2", license: "CC BY 4.0" }, undefined, undefined,
+        { id: "7", label: "Section 2", heading: "Results", text: "text 7", url: "https://arxiv.org/html/av1#S2", license: "CC BY 4.0" }, undefined, undefined,
     ]);
     assert.match(timing, /passages;dur=/);
 });
@@ -302,4 +308,24 @@ test("without the ML service an answer still gets abstracts", async () => {
     db.passages = [{ passageId: "7", chunkId: "11", score: 1 }];
     const { texts, strategy } = await find("keyword retrieval");
     assert.deepEqual([strategy, texts.map(({ arxivId, passage }) => [arxivId, passage])], ["bm25", [["b", undefined], ["a", undefined]]]);
+});
+
+test("the closest sentence of each passage is found by its id", async () => {
+    const texts = { 7: "The first sentence is here. The second one is closer.", 8: "Only one sentence, so nothing to choose." };
+    const { db, closest } = await setup({ "/sentences": { scores: [1, 9] } });
+    db.texts = texts;
+    const { status, body } = await closest({ q: "closer", passages: ["7", "8"] });
+    assert.equal(status, 200);
+    assert.deepEqual(body, { sentences: [{ passage: "7", start: 28, end: 53 }] });
+    assert.equal(texts[7].slice(28, 53), "The second one is closer.");
+});
+
+test("without the ML service no sentence is found, and bad ids are refused", async () => {
+    const { db, closest } = await setup({});
+    db.texts = { 7: "The first sentence is here. The second one is closer." };
+    assert.equal((await closest({ q: "closer", passages: ["7"] })).status, 503);
+    for (const body of [{ q: "", passages: ["7"] }, { q: "a", passages: [] }, { q: "a", passages: ["7; DROP"] }, { q: "a", passages: Array(51).fill("7") }]) {
+        assert.equal((await closest(body)).status, 400);
+    }
+    assert.equal((await closest({ q: "a".repeat(9000), passages: ["7"] })).status, 413);
 });

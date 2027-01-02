@@ -334,3 +334,43 @@ Source: the newest 600 abstracts of cs.IR, cs.CL and cs.LG from the arXiv API, a
   command that its authors made up (`\dLPD`).
 - Compressed, loaded only when a result has a formula: 59 kB of script for Temml, 76 kB for KaTeX and its fonts on top.
 - Not measured: formulas in the sections of our own papers. Not tried with a real screen reader.
+
+## Which sentence is the evidence, 2027-01-02
+
+Source: a one-time script, not in the repo. 200 of the 564 claim and abstract pairs of SciFact train, where people marked the sentences
+that support or contradict the claim. "Right" means that the chosen sentence is one of them. The time is for 80 sentences on the GPU of the
+M3 Pro, about one page of 10 results (median of 7).
+
+| Chosen by | Right | Against words (95%) | One page |
+|---|---|---|---|
+| Chance | 0.226 | | |
+| Words in common, rare ones count more | 0.560 | | under 1 ms |
+| `BAAI/bge-reranker-base` | 0.570 | +0.010 [-0.070, +0.085] | 441 ms |
+| `bge-small` | 0.600 | +0.040 [-0.030, +0.110] | 128 ms |
+| `cross-encoder/ettin-reranker-17m-v1` | 0.645 | +0.085 [+0.020, +0.150] | 51 ms |
+| `cross-encoder/ettin-reranker-32m-v1` | 0.665 | +0.105 [+0.035, +0.175] | 112 ms |
+| `harrier` | 0.675 | +0.115 [+0.045, +0.180] | 2,584 ms |
+
+- Adding the words to the score of an embedding model did not help: 0.575 with `bge-small`, 0.625 with `harrier`.
+- These are claims about medical abstracts. Our own questions and sections are not measured yet.
+- No GPU: `ettin-reranker-17m-v1` took 123 ms for the same 80 sentences on the processor of the M3 Pro. Not measured in Docker.
+- A lowest score of about 6 tells related from unrelated. At 5.73, 99% of the matching abstracts keep their mark with every right sentence,
+  and 21% of the abstracts of another claim still get one. At 6.84: 94%, 97% of the right ones, and 6%. Chosen and measured on the same
+  200 claims, so expect a little less.
+
+### On our own papers, 2027-01-02
+
+Source: a one-time script with the real search, `harrier` and the 54 questions of `src/eval/fullTextQuestions.ts`. Best score in each passage:
+
+| Passages of | Number | At least 6 | At least 7 | At least 8 |
+|---|---|---|---|---|
+| The paper the question was written about | 49 | 49 | 48 | **48** |
+| Other papers in the results | 167 | 105 | 54 | **17** |
+| 10 short searches, such as "agent memory" | 23 | 22 | 19 | **10** |
+
+- The lowest score is now 8. On the SciFact claims that keeps 91.5% of the right sentences, and 1% of the unrelated abstracts get a mark.
+- Read by the agent, once: in 4 of the 49 another sentence of the passage answers better, and 2 more are doubtful. In the other papers
+  the marks between 6 and 8 were mostly useless.
+- Short searches stay weak: some marks above 8 say little, such as "We declare that all the generated content of LLMs has been reviewed".
+- Time in the API for the sentences of one search: median 23 ms, at most 242 ms, for a median of 18 sentences. Few results have a passage.
+- The agent wrote these questions from the passages, so expect less with real searches.

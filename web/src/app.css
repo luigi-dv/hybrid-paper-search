@@ -6,6 +6,7 @@
     --soft: light-dark(#566273, #a3aebc);
     --line: light-dark(#c3ccd7, #46505e);
     --link: light-dark(#1f55c4, #8ab4ff);
+    --mark: light-dark(#fff0b8, #4a3f12);
     --bad: light-dark(#b3261e, #ff9a91);
     /* Where the time went. Checked for color blindness on both backgrounds, and always shown with a name. */
     --stage-1: light-dark(#2a78d6, #3987e5);

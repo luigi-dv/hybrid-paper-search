@@ -101,8 +101,8 @@ export function describe(history: Reading[], workersSeen: Record<string, number>
     const works = (id: string) => parts.some((one) => one.id === id && (one.state === "working" || one.state === "ready"));
     const used = [
         // Every search and question asks the database first whether there are new papers.
-        stageRan("index", "filter", "vector", "passages") || ranLately("/search/keyword", "/search/vector", "/papers", "/papers/status", "/suggest/authors", "/suggest/categories") ? "api-database" : "",
-        stageRan("embed", "rerank") || ranLately("/search/vector") ? "api-ml" : "",
+        stageRan("index", "filter", "vector", "passages") || ranLately("/search/keyword", "/search/vector", "/search/sentences", "/papers", "/papers/status", "/suggest/authors", "/suggest/categories") ? "api-database" : "",
+        stageRan("embed", "rerank") || ranLately("/search/vector", "/search/sentences") ? "api-ml" : "",
         asking ? "api-chat" : "",
         ranLately("/papers") ? "api-queue" : "",
         (queue?.taken ?? 0) > 0 && workers.length > 0 ? "queue-workers" : "",
