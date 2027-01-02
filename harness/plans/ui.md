@@ -46,7 +46,8 @@ Later: `paper:` (needs feature 4) and `type:` for figures, tables or sections.
 | Branch | What it adds |
 |---|---|
 | `ui/evidence-formulas` (built) | Formulas drawn instead of `$s_{k}$`, readable by screen readers |
-| `ui/evidence-sentence` | The sentence that fits the question best is highlighted in the section |
+| `ui/evidence-sentence` (built) | The sentence that fits the question best is highlighted in the section |
+| `ui/evidence-short-searches` | **Important.** Marks that help also with one to three words: [short-searches.md](short-searches.md) |
 | `ui/evidence-cards` | Figures and tables look different from text |
 
 Checks: the choice of the sentence is measured on our own questions, and so is its time. It may take about a second for all

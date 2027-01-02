@@ -10,6 +10,7 @@ files on purpose: any agent, or a person, can read it and continue the work.
 | [`../docs/DESIGN.md`](../docs/DESIGN.md) | Decisions: what, alternatives, trade-off, source |
 | [`FACTS.md`](FACTS.md) | Measured data, each with its source |
 | [`ledger.jsonl`](ledger.jsonl) | One line per finished task |
+| [`LEARN.md`](LEARN.md) | What the author wants to learn or answer at the end |
 | `plans/` | Plans for work that takes more than one task |
 | [`gates.sh`](gates.sh) | The checks that must pass before a task is done |
 
